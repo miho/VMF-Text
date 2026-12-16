@@ -400,7 +400,7 @@ section (`@Contains(opposite = "…")`, `@Container`, `@Refers`) keeps it; its
 children reach the parent through the declared opposite instead of
 `getParent()`.
 
-This model uses the containment fixes included in VMF `0.4.0`. They cover
+This model uses the containment fixes introduced in VMF `0.4.0`. They cover
 opposites declared in base types, identity-based setters and reparenting
 across subtypes, and containment without a declared opposite.
 [VMF issue #91](https://github.com/miho/VMF/issues/91)
@@ -413,7 +413,8 @@ across subtypes, and containment without a declared opposite.
 - Internet connection (dependencies are downloaded automatically)
 - IDE: [Gradle](http://www.gradle.org/) Plugin (not necessary for command line usage)
 
-The build resolves VMF `0.4.0` from Maven Central.
+The build resolves VMF `0.5.0` from Maven Central. The VMF-Text Gradle plugin
+uses the same version for the generated model's runtime by default.
 
 ### IDE
 

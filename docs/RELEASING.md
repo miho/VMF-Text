@@ -97,7 +97,7 @@ working tree on `main`, and CI green on the release commit.
 2. Align the quickstarts in `README.md` and `gradle-plugin/README.md`.
    Keep Central-only examples on an available release until the new artifacts
    resolve, then update their pins in [Post-publish](#6-post-publish).
-   Confirm the pinned dependencies (VMF `0.4.0`, ANTLR `4.13.2`).
+   Confirm the pinned dependencies (VMF `0.5.0`, ANTLR `4.13.2`).
 3. Finalize the `CHANGELOG.md` entry — date it and list Added / Changed / Fixed.
 4. Add the ROADMAP "Ship &lt;version&gt;" section and the per-release checklist at
    `docs/releases/<version>.md`.

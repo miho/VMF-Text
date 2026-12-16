@@ -76,7 +76,7 @@ class VMFTextPluginExtension {
      * {@code implementation} configuration. The default is the VMF version this plugin
      * generates the model code with; another version is used as given, with a warning.
      */
-    String vmfVersion     = "0.4.0"
+    String vmfVersion     = "0.5.0"
     /** Version of the ANTLR runtime ({@code org.antlr:antlr4-runtime}) added to {@code implementation}. */
     String antlrVersion   = "4.13.2"
     boolean autoLabel     = false

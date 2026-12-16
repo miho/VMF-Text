@@ -4,6 +4,11 @@ All notable changes to VMF-Text are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Upgraded the VMF Gradle plugin, generator and runtime to `0.5.0`.
+  The VMF-Text Gradle plugin now defaults to `vmf-runtime:0.5.0`.
+
 ### Fixed
 
 - Optional list labels such as `typeArgs+=typeArguments?` now retain their
