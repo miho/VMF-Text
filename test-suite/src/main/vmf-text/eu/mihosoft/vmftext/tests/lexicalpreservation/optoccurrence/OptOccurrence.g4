@@ -6,5 +6,9 @@ root: items+=item (',' items+=item)* EOF;
 
 item: 'x' ('(' name=ID ')')? ;
 
+// #80: a single rule holds a dense list of names and a sparse list of suffixes.
+segments: (names+=ID suffixes+=INT?)+ ;
+
 ID : [a-zA-Z]+ ;
+INT : [0-9]+ ;
 WS : [ \t\r\n]+ -> channel(HIDDEN) ;

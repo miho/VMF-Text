@@ -37,6 +37,11 @@ public interface AntlrTargetOptionalStateProvider {
 
     String buildOptionalStateAction(String grammarElementPath);
 
+    /** Record both outcomes of a list label such as {@code args+=arguments?}. */
+    default String instrumentOptionalListElement(String path, String label, String element, int tokenIndex) {
+        return element;
+    }
+
     String stripInjectedActions(String grammarText);
 
     List<String> readOptionalStateEntries(ParserRuleContext ctx);

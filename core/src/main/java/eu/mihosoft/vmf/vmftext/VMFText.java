@@ -452,6 +452,16 @@ public class VMFText {
                 return;
             }
 
+            // A shared += list omits absent entries. Record each visit so a
+            // later value cannot be consumed at an earlier empty slot (#80).
+            if(upElement instanceof UPNamedElement && upElement.isListType() && upElement.ebnfOptional()) {
+                UPNamedElement named = (UPNamedElement) upElement;
+                rewriter.replace(named.getTokenIndexStart(), named.getTokenIndexStop(),
+                        OPTIONAL_STATE_PROVIDER.instrumentOptionalListElement(
+                                UPRuleUtil.getPath(named), named.getName(), named.getText(), named.getTokenIndexStart()));
+                return;
+            }
+
             boolean parentIsBlockSet = false;
 
             if(upElement.getParentAlt().getParentRule() instanceof SubRule) {

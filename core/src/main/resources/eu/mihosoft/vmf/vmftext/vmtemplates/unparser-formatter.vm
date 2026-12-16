@@ -867,6 +867,41 @@ public interface Formatter {
     }
   } // end default-formatter
 
+/**
+ * One visit per optional list slot, including absent slots. The generated
+ * unparser checks this before it consumes a value or renders any trivia.
+ */
+final class OptionalListSlots {
+    private final java.util.BitSet absent = new java.util.BitSet();
+    int position;
+
+    OptionalListSlots(LexicalInfo info, String path, int size, java.util.Set<String> propertyPaths) {
+        if(info == null) {
+            return;
+        }
+        int present = 0;
+        for(OptionalState state : info.getOptionalStates()) {
+            if(state.getGrammarElementPath() == null || !propertyPaths.contains(state.getGrammarElementPath())) {
+                continue;
+            }
+            if(state.isPresent()) {
+                present++;
+            } else if(path.equals(state.getGrammarElementPath()) && state.getOccurrenceIndex() >= 0) {
+                absent.set(state.getOccurrenceIndex());
+            }
+        }
+        // A new or resized list has no reliable assignment. Keep the existing
+        // left-to-right consumption so a recorded absence cannot hide an edit.
+        if(present != size) {
+            absent.clear();
+        }
+    }
+
+    boolean nextPresent() {
+        return !absent.get(position++);
+    }
+}
+
 final class ConservativeSeparatorPolicy implements Formatter.ProgrammaticSeparatorPolicy {
 
   static final Formatter.ProgrammaticSeparatorPolicy INSTANCE = new ConservativeSeparatorPolicy();

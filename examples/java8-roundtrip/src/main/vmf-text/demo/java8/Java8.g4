@@ -264,9 +264,12 @@ qualifiedNameList
     : names+=qualifiedName (',' names+=qualifiedName)*
     ;
 
+// Keep () separate so a varargs-only parameter cannot be skipped when
+// the list of ordinary parameters is empty.
 formalParameterList
-    : '(' (params+=formalParameter (',' params+=formalParameter)* (',' dotDotDotParam=lastFormalParameter)?)? ')'
+    : '(' params+=formalParameter (',' params+=formalParameter)* (',' dotDotDotParam=lastFormalParameter)? ')'
     | '(' dotDotDotParam=lastFormalParameter ')'
+    | '(' ')'
     ;
 
 formalParameter

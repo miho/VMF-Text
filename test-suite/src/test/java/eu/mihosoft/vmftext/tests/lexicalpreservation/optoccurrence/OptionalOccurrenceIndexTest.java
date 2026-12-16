@@ -27,6 +27,34 @@ public class OptionalOccurrenceIndexTest {
     private final OptOccurrenceModelUnparser unparser = new OptOccurrenceModelUnparser();
 
     @Test
+    public void repeatedOptionalListRecordsEmptySlotsAndKeepsThemAcrossEdits() {
+        String source = "a  b1 c\td2 e";
+        Segments segments = parser.parseSegments(source);
+        Assert.assertEquals(List.of("1", "2"), segments.getSuffixes());
+        List<OptionalState> states = segments.getLexicalInfo().getOptionalStates();
+        Assert.assertEquals(List.of(false, true, false, true, false),
+                states.stream().map(OptionalState::isPresent).collect(Collectors.toList()));
+        Assert.assertEquals(List.of(0, 1, 2, 3, 4),
+                states.stream().map(OptionalState::getOccurrenceIndex).collect(Collectors.toList()));
+        Assert.assertEquals(source, unparser.unparse(segments));
+
+        segments.getSuffixes().set(1, "42");
+        Assert.assertEquals("a  b1 c\td42 e", unparser.unparse(segments));
+    }
+
+    @Test
+    public void unrecordedOrResizedOptionalListStillEmitsValues() {
+        Segments fresh = Segments.newBuilder().withNames("a", "b").withSuffixes("3").build();
+        Assert.assertEquals("a3b", unparser.unparse(fresh).replaceAll("\\s+", ""));
+        Assert.assertEquals(fresh, parser.parseSegments(unparser.unparse(fresh)));
+
+        Segments parsed = parser.parseSegments("a b");
+        parsed.getSuffixes().add("5");
+        Assert.assertEquals("a5b", unparser.unparse(parsed).replaceAll("\\s+", ""));
+        Assert.assertEquals(parsed, parser.parseSegments(unparser.unparse(parsed)));
+    }
+
+    @Test
     public void occurrenceIndicesAreAssignedPerPath() {
         // first item has group, second lacks it — same optional paths, different indices
         OptOccurrenceModel model = parser.parse("x (a), x");

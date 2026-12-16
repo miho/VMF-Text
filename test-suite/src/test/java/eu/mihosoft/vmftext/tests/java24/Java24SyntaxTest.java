@@ -32,6 +32,11 @@ import java.util.List;
 public class Java24SyntaxTest {
 
     @Test
+    public void preservesQualifiedTypeAndConstructorArguments() {
+        assertExactRoundTrip("class A { java.util.List<String> x = new java.util.ArrayList<>(); }");
+    }
+
+    @Test
     public void parsesRecordsSealedTypesPatternsSwitchAndTextBlocks() {
         String source = "" +
                 "package demo;\n" +

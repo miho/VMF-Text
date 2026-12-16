@@ -4,6 +4,13 @@ All notable changes to VMF-Text are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Optional list labels such as `typeArgs+=typeArguments?` now retain their
+  positions across repeated blocks (#80). The Java 8 grammar preserves
+  `java.util.List<T>`, `new java.util.ArrayList<>()` and methods whose only
+  parameter is a vararg. The complex Java 8 sample again runs in the test suite.
+
 ## [0.3.0] — 2026-11-20
 
 ### Published

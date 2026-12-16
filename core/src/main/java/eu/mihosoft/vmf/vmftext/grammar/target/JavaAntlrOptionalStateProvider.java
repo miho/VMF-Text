@@ -66,10 +66,21 @@ public final class JavaAntlrOptionalStateProvider implements AntlrTargetOptional
     }
 
     @Override
+    public String instrumentOptionalListElement(String path, String label, String element, int tokenIndex) {
+        // ANTLR appends to $label only on a match. Keep the original element
+        // and its path intact, even when the same label occurs twice in a rule.
+        String before = "__vmf_text__size" + tokenIndex;
+        String size = "$" + label + ".size()";
+        return "{int " + before + " = " + size + ";}" + element
+                + "{$ctx." + OPTIONAL_STATES_FIELD + ".add(\"" + path + "=\"+(" + size + " > " + before + "));}";
+    }
+
+    @Override
     public String stripInjectedActions(String grammarText) {
         return grammarText
                 .replace(RULE_LOCALS_DECLARATION, "")
                 .replace(APPEND_RULE_LOCALS_DECLARATION, "")
+                .replaceAll("\\{int __vmf_text__size[0-9]+ [^}]*\\}", "")
                 .replaceAll("\\{\\$ctx\\.__vmf_text__[^}]*\\}[ ]?", "");
     }
 

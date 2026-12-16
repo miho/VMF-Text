@@ -108,7 +108,19 @@ terminal:
 - Wildcard state `path="*"` with `present=true` ⇒ **force all present**
   (used when null→value on a fully unrecorded optional group)
 
-There is **no** positional `Boolean[]` list anymore.
+An optional list label such as `args+=typeArguments?` also records absent
+occurrences (#80). In `java.util.List<T>`, the first identifier has no
+arguments. The repeated part has two occurrences, absent for `util` and
+present for `List`. The generated unparser advances the occurrence counter
+on each visit and consumes a list value only at a present position. This
+happens before any formatter callback, including for parser-rule children.
+
+The model still stores just the values, with no placeholders. If the number
+of recorded present positions differs from the list size, or the model has
+no recorded positions, the unparser consumes values from left to right.
+When every optional position follows an item from the same required list,
+shortening that list can leave too few positions. The unparser then uses
+the remaining positions to avoid dropping values.
 
 ### 2.3 List shape hints (`ListShapeHint`)
 

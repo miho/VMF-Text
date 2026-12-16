@@ -26,6 +26,7 @@ package eu.mihosoft.vmf.vmftext.grammar.unparser;
 import eu.mihosoft.vmf.core.TypeUtil;
 import eu.mihosoft.vmf.core.io.Resource;
 import eu.mihosoft.vmf.core.io.ResourceSet;
+import eu.mihosoft.vmf.runtime.core.VObject;
 import eu.mihosoft.vmf.vmftext.StringUtil;
 import eu.mihosoft.vmf.vmftext.TemplateEngine;
 import eu.mihosoft.vmf.vmftext.VMFText;
@@ -473,6 +474,45 @@ public class UnparserCodeGenerator {
         w.append('\n');
     }
 
+    // Each optional += site needs an occurrence counter, independent of the
+    // dense value index shared by all sites for the property (#80).
+    private static List<UPNamedElement> optionalListElements(VObject scope) {
+        return scope.vmf().content().stream(UPNamedElement.class)
+                .filter(e -> e.isListType() && e.ebnfOptional())
+                .collect(Collectors.toList());
+    }
+
+    private static String slotName(UPNamedElement e) {
+        return "slots" + e.getTokenIndexStart();
+    }
+
+    // When every slot follows one item of the same mandatory list, that
+    // list bounds the number of slots left. After shortening a qualified
+    // name, a stale absence must not strand the last type arguments.
+    private static String pairedListName(UPRule rule, UPNamedElement slot) {
+        String paired = null;
+        for(UPNamedElement site : optionalListElements(rule)) {
+            if(!site.getName().equals(slot.getName())) {
+                continue;
+            }
+            UPElement previous = null;
+            for(UPElement e : site.getParentAlt().getElements()) {
+                if(e == site) break;
+                if(!e.isAction()) previous = e;
+            }
+            if(!(previous instanceof UPNamedElement) || !previous.isListType()
+                    || !previous.ebnfOne() || previous.ebnfOptional()) {
+                return null;
+            }
+            String name = ((UPNamedElement) previous).getName();
+            if(name.equals(slot.getName()) || (paired != null && !paired.equals(name))) {
+                return null;
+            }
+            paired = name;
+        }
+        return paired;
+    }
+
     private static void generateUPCode(GrammarModel gModel, UnparserModel model, List<UPRule> rules, ResourceSet resourceSet) {
 
         for (UPRule r : rules) {
@@ -540,6 +580,7 @@ public class UnparserCodeGenerator {
                 // find rule
                 RuleClass gRule = gModel.getRuleClasses().stream().filter(
                         gRcl -> Objects.equals(StringUtil.firstToUpper(r.getName()), gRcl.nameWithUpper())).findFirst().get();
+                List<UPNamedElement> slots = optionalListElements(r);
 
                 w.append('\n');
                 w.append("  // begin declare list property indices/iterators").append('\n');
@@ -554,6 +595,9 @@ public class UnparserCodeGenerator {
                     w.append("  final Deque<__VMF__IntValue> prop"+ prop.nameWithUpper() + "State = new ArrayDeque<>();").append('\n');
                 }
 
+                for(UPNamedElement e : slots) {
+                    w.append("  private final Deque<OptionalListSlots> " + slotName(e) + " = new ArrayDeque<>();\n");
+                }
                 w.append("  // end   declare list property indices/iterators").append('\n');
 
                 w.append('\n');
@@ -602,6 +646,9 @@ public class UnparserCodeGenerator {
                 w.append("  }").append('\n');
 
                 w.append("  private void popState() {").append('\n');
+                for(UPNamedElement e : slots) {
+                    w.append("    " + slotName(e) + ".pop();\n");
+                }
                 for (Property prop : gRule.getProperties()) {
 
                     if (!prop.getType().isArrayType()) {
@@ -644,6 +691,13 @@ public class UnparserCodeGenerator {
                     if (prop.getType().isArrayType()) {
                         w.append("    prop" + prop.nameWithUpper() + "ListIndex = new __VMF__IntValue();").append('\n');
                     }
+                }
+                for(UPNamedElement e : slots) {
+                    String paths = slots.stream().filter(s -> s.getName().equals(e.getName()))
+                            .map(s -> "\"" + UPRuleUtil.getPath(s) + "\"").distinct().collect(Collectors.joining(", "));
+                    w.append("    " + slotName(e) + ".push(new OptionalListSlots(obj.getLexicalInfo(), \""
+                            + UPRuleUtil.getPath(e) + "\", obj.get" + StringUtil.firstToUpper(e.getName())
+                            + "().size(), java.util.Set.of(" + paths + ")));\n");
                 }
                 w.append("    // end   reset list property indices/iterators").append('\n');
                 w.append('\n');
@@ -996,6 +1050,9 @@ public class UnparserCodeGenerator {
                     + prop.nameWithUpper() + "ListIndex.get();").append('\n');
         }
 
+        for(UPNamedElement e : optionalListElements(a)) {
+            w.append("    int prev_" + slotName(e) + " = " + slotName(e) + ".peek().position;\n");
+        }
         w.append("    // end   preparing local list indices/iterators").append('\n');
 
         w.append('\n');
@@ -1040,7 +1097,7 @@ public class UnparserCodeGenerator {
             w.append("        return true;").append('\n');
             w.append("    } else {").append('\n');
             w.append('\n');
-            generateRejectStateCode("    ",gRule, altName, noCheck, w);
+            generateRejectStateCode("    ",gRule, a, noCheck, w);
             w.append('\n');
             w.append("      return false;").append('\n');
             w.append("    }").append('\n');
@@ -1072,7 +1129,7 @@ public class UnparserCodeGenerator {
         });
     }
 
-    private static void generateRejectStateCode(String indent, RuleClass gRule, String altName, boolean noCheck, Writer w) throws IOException {
+    private static void generateRejectStateCode(String indent, RuleClass gRule, AlternativeBase alt, boolean noCheck, Writer w) throws IOException {
         w.append(indent + "// begin revert global list indices/iterators since we didn't consume this alt").append('\n');
 
         for (Property prop : gRule.getProperties()) {
@@ -1080,6 +1137,9 @@ public class UnparserCodeGenerator {
                 continue;
             }
             w.append(indent + "prop" + prop.nameWithUpper() + "ListIndex.set(prevProp" + prop.nameWithUpper() + "ListIndex);").append('\n');
+        }
+        for(UPNamedElement e : optionalListElements(alt)) {
+            w.append(indent + slotName(e) + ".peek().position = prev_" + slotName(e) + ";\n");
         }
         w.append(indent + "// end   revert global list indices/iterators since we didn't consume this alt").append('\n');
         w.append('\n');
@@ -1349,10 +1409,10 @@ public class UnparserCodeGenerator {
             if(e instanceof UPSubRuleElement) {
                 generateSubRuleElementCode(w, altName, indent, (UPSubRuleElement) e, gRule, noCheck);
             } else if(e instanceof UPNamedSubRuleElement) {
-                generateNamedSubRuleElementCode(w, indent, (UPNamedSubRuleElement) e, gRule, altName, noCheck);
+                generateNamedSubRuleElementCode(w, indent, (UPNamedSubRuleElement) e, gRule, noCheck);
             } else if(e instanceof UPNamedElement) {
                 UPNamedElement sre = (UPNamedElement) e;
-                generateNamedElementCode(w, indent, model, sre, rule, gRule, gModel, altName, noCheck);
+                generateNamedElementCode(w, indent, model, sre, rule, gRule, gModel, noCheck);
             } else {
                 generateUnnamedElementCode(model, w, indent, e);
             }
@@ -1593,7 +1653,7 @@ public class UnparserCodeGenerator {
     }
 
     private static void generateNamedElementCode(Writer w, String indent, UnparserModel model, UPNamedElement sre,
-                                                 UPRule rule, RuleClass gRule, GrammarModel gModel, String altName,
+                                                 UPRule rule, RuleClass gRule, GrammarModel gModel,
                                                  boolean noCheck) throws IOException {
 
         String lexerRuleName = sre.getRuleName()!=null?sre.getRuleName():"";
@@ -1612,7 +1672,15 @@ public class UnparserCodeGenerator {
             String propName = "obj.get" + StringUtil.firstToUpper(sre.getName()+"()");
             if(sre.ebnfOne()) {
                 if(sre.ebnfOptional()) {
-                    w.append(indent+"    if(" + indexName+ ".get()" +" < " +propName+ ".size() ) {").append('\n');
+                    String present = slotName(sre) + ".peek().nextPresent()";
+                    String paired = pairedListName(rule, sre);
+                    if(paired != null) {
+                        String name = StringUtil.firstToUpper(paired);
+                        present = "(" + present + " || " + propName + ".size() - " + indexName + ".get()"
+                                + " > obj.get" + name + "().size() - prop" + name + "ListIndex.get())";
+                    }
+                    w.append(indent+"    if(" + present + " && "
+                            + indexName + ".get() < " + propName + ".size()) {\n");
                     if(sre.isParserRule()) {
                         appendRuleChildUnparse(w, indent+"      ",
                                 gRule.getModel().propertyByName(gRule.nameWithUpper(), sre.getName()).orElse(null),
@@ -1667,7 +1735,7 @@ public class UnparserCodeGenerator {
                     String breakOrReturn = " /*non optional case*/ return false;";
 
                     w.append(indent+"    if(" + indexName + ".get()" +" > " +propName+ ".size() -1 || " + propName + ".isEmpty()) {").append('\n');
-                    generateRejectStateCode(indent+"      ",gRule, altName, noCheck, w);
+                    generateRejectStateCode(indent+"      ",gRule, sre.getParentAlt(), noCheck, w);
                     w.append(indent+"      " +breakOrReturn).append('\n');
                     w.append(indent+"    }").append('\n');
                     if(sre.isParserRule()) {
@@ -1845,7 +1913,7 @@ public class UnparserCodeGenerator {
                     w.append(indent+"    }").append('\n');
                     w.append(indent+"    // we are in the non-optional case and return early if we didn't match").append('\n');
                     w.append(indent+"    if(!matched"+StringUtil.firstToUpper(sre.getName())+") { ").append('\n');
-                    generateRejectStateCode("    ",gRule, altName, noCheck, w);
+                    generateRejectStateCode("    ",gRule, sre.getParentAlt(), noCheck, w);
                     w.append(indent+"      return false;").append('\n');
                     w.append(indent+"    }").append('\n');
                 }
@@ -1913,7 +1981,7 @@ public class UnparserCodeGenerator {
                 } else {
                     w.append(indent + "      } else {").append('\n');
                     w.append(indent + "        // non optional case, we return early since the property object is null").append('\n');
-                    generateRejectStateCode(indent+ "      ", gRule,altName, noCheck, w);
+                    generateRejectStateCode(indent+ "      ", gRule, sre.getParentAlt(), noCheck, w);
                     w.append(indent + "        return false;").append('\n');
                     w.append(indent + "      }").append('\n');
                 }
@@ -1923,7 +1991,7 @@ public class UnparserCodeGenerator {
     }
 
     private static void generateNamedSubRuleElementCode(Writer w, String indent, UPNamedSubRuleElement sre,
-                                                        RuleClass gRule, String altName, boolean noCheck) throws IOException {
+                                                        RuleClass gRule, boolean noCheck) throws IOException {
 
         w.append(indent+"    // handling sub-rule " + sre.getRuleId() + " with name '"+sre.getName()+"'").append('\n');
 
@@ -1981,7 +2049,7 @@ public class UnparserCodeGenerator {
 
                 if(!sre.ebnfOptional()) {
                     w.append(indent+"    } else { // non-optional case, we return early").append('\n');
-                    generateRejectStateCode("    ",gRule, altName, noCheck, w);
+                    generateRejectStateCode("    ",gRule, sre.getParentAlt(), noCheck, w);
                     w.append(indent+"      return false;").append('\n');
                     w.append(indent+"    } ").append('\n');
                 } else {
@@ -2001,7 +2069,7 @@ public class UnparserCodeGenerator {
         if(!sre.ebnfOptional()&&!sre.ebnfZeroMany()) {
             w.append(indent+"    // this rule is not optional. we skip the rest of this alt if we can't match it.").append('\n');
             w.append(indent+"    if(!unparse" + altName + "SubRule" + sre.getRuleId() + "( obj, internalW )) {").append('\n');
-            generateRejectStateCode(indent + "      ", gRule, altName, noCheck, w);
+            generateRejectStateCode(indent + "      ", gRule, sre.getParentAlt(), noCheck, w);
             w.append(indent+"      return false;").append('\n');
             w.append(indent+"    }").append('\n');
         } else {
