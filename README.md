@@ -362,6 +362,13 @@ the original source. Redo with
 order. Generated listeners recognize replay and leave the recorded lexical
 edits to VMF. Regenerate older parsers to get this behavior.
 
+Deep clones and subtrees retain edit support, including after reattachment.
+A full VMF Jackson snapshot also preserves edits when it includes the typed
+lexical metadata. Register `VMFJacksonModule.newInstance()` with the mapper
+and deserialize into the generated model type. Jackson is optional. For a
+semantic snapshot without that metadata, use a matching source bundle to
+rebuild it when restoring the model.
+
 Programmatically created models (no parse-time lexical info) consult a pluggable
 `ProgrammaticSeparatorPolicy` inside the default formatter. The built-in
 `ConservativeSeparatorPolicy` reproduces today's single-space fallback, and

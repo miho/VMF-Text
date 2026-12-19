@@ -25,6 +25,30 @@ public class ArrayLangListEditLexicalPreservationTest {
     private final ArrayLangModelUnparser unparser = new ArrayLangModelUnparser();
 
     @Test
+    public void editsSurviveCopyAndRestore() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .registerModule(eu.mihosoft.vmf.jackson.VMFJacksonModule.newInstance());
+        String source = "(1 ,  2.00,\n 3 )";
+        ArrayLangModel original = parser.parse(source);
+        for (ArrayLangModel copy : List.of(
+                parser.parse(source), original.clone(),
+                mapper.readValue(mapper.writeValueAsBytes(original), ArrayLangModel.class),
+                parser.restoreFromSourceBundle(parser.toSourceBundle(original, source)))) {
+            Assert.assertEquals(source, unparser.unparse(copy));
+            List<Double> values = copy.getRoot().getValues();
+            values.add(1, 7.0);
+            Assert.assertEquals("(1, 7.0 ,  2.00,\n 3 )", unparser.unparse(copy));
+            Assert.assertEquals(copy, parser.parse(unparser.unparse(copy)));
+            values.remove(1);
+            Assert.assertEquals(source, unparser.unparse(copy));
+            values.remove(1);
+            Assert.assertEquals("(1,\n 3 )", unparser.unparse(copy));
+            Assert.assertEquals(copy, parser.parse(unparser.unparse(copy)));
+            Assert.assertEquals(source, unparser.unparse(original));
+        }
+    }
+
+    @Test
     public void undoRedoInsertionRestoresExactSource() {
         assertHistory(values -> values.add(1, 7.0), "(1, 7.0 ,  2.00,\n 3 )");
     }

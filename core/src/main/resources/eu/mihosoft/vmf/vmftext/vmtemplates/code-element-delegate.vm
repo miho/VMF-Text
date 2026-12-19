@@ -53,12 +53,8 @@ public class CodeElementDelegate implements DelegatedBehavior<CodeElement> {
         this.codeElement = caller;
     }
 
-    // 'parent' is the VMF container of a code element: the grammar-derived
-    // child properties are containment properties with 'parent' as opposite,
-    // so VMF maintains it on every set, add and remove. No change listener
-    // is needed (and none is registered per element).
     public void onCodeElementInstantiated() {
-        // nothing to set up (see above)
+        ${packageName}.parser.${model.grammarName}TriviaSupport.installEditListener(codeElement);
     }
 
     public CodeElement root() {

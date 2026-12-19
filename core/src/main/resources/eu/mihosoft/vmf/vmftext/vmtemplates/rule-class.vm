@@ -49,3 +49,13 @@
   ${p.type.asModelTypeName()} get${p.nameWithUpper()}();
 
 #end
+
+#if( $ruleClass.childClasses.empty )
+  // VMF copies and builders populate properties in declaration order. Install
+  // lexical metadata last, so initial population cannot look like an edit.
+  @Override
+  @eu.mihosoft.vmf.core.IgnoreEquals
+  @eu.mihosoft.vmf.core.Contains
+  @eu.mihosoft.vmf.core.PropertyOrder(index = ${Util.addIntegersAndReturnAsString( ${ruleClass.properties.size()} , ${ruleClass.customProperties.size()} )})
+  LexicalInfo getLexicalInfo();
+#end

@@ -27,6 +27,41 @@ public class OptionalOccurrenceIndexTest {
     private final OptOccurrenceModelUnparser unparser = new OptOccurrenceModelUnparser();
 
     @Test
+    public void editsSurviveCopyAndRestore() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper()
+                .registerModule(eu.mihosoft.vmf.jackson.VMFJacksonModule.newInstance());
+        String source = "x (keep), x";
+        OptOccurrenceModel original = parser.parse(source);
+        for (OptOccurrenceModel copy : List.of(
+                parser.parse(source), original.clone(),
+                mapper.readValue(mapper.writeValueAsBytes(original), OptOccurrenceModel.class),
+                parser.restoreFromSourceBundle(parser.toSourceBundle(original, source)))) {
+            Assert.assertEquals(source, unparser.unparse(copy));
+            copy.getRoot().getItems().get(1).setName("new");
+            Assert.assertEquals("x (keep), x (new)", unparser.unparse(copy));
+            Assert.assertEquals(copy, parser.parse(unparser.unparse(copy)));
+            Assert.assertEquals(source, unparser.unparse(original));
+        }
+    }
+
+    @Test
+    public void clonedSubtreeKeepsEditSupportAcrossReattachment() {
+        OptOccurrenceModel model = parser.parse("x (keep), x");
+        List<Item> items = model.getRoot().getItems();
+        Item copy = items.get(1).clone();
+        items.set(1, copy);
+        for (int i = 0; i < 3; i++) {
+            items.remove(1);
+            Assert.assertNull(copy.getParent());
+            items.add(copy);
+            Assert.assertSame(model.getRoot(), copy.getParent());
+        }
+        copy.setName("new");
+        Assert.assertEquals("x (keep), x (new)", unparser.unparse(model));
+        Assert.assertEquals(model, parser.parse(unparser.unparse(model)));
+    }
+
+    @Test
     public void repeatedOptionalListRecordsEmptySlotsAndKeepsThemAcrossEdits() {
         String source = "a  b1 c\td2 e";
         Segments segments = parser.parseSegments(source);

@@ -37,6 +37,148 @@ public final class ${Util.firstToUpper($model.grammarName)}TriviaSupport {
 
     private ${Util.firstToUpper($model.grammarName)}TriviaSupport() { throw new AssertionError("no instances"); }
 
+    private static void addWhiteSpaceInFrontOfElementIfNotAlreadyPresent(CodeElement e) {
+        if(e!=null && e.getLexicalInfo()!=null) {
+            java.util.List<TriviaPiece> triviaPieces = e.getLexicalInfo().getTriviaPieces();
+            if(!triviaPieces.isEmpty()) {
+                TriviaPiece first = triviaPieces.get(0);
+                if(first.getText().isEmpty()) {
+                    first.setText(" ");
+                }
+            }
+        }
+    }
+
+    /** Installed once by the element constructor, including on clones and VMF builders. */
+    public static void installEditListener(CodeElement element) {
+        // Re-entrancy guard: splicing/clearing triviaPieces fires nested change events;
+        // those must not be treated as semantic edits.
+        final boolean[] mutatingTrivia = new boolean[]{false};
+        element.vmf().changes().addListener((evt)->{
+
+            // Native history replays the lexical edits alongside the semantic edit.
+            // Splicing or invalidating again would corrupt the restored source (#83).
+            if(mutatingTrivia[0] || evt.isReplay()) {
+                return;
+            }
+
+            // Only react to changes on this CodeElement. Contained objects
+            // (LexicalInfo, TriviaPiece, …) also bubble here.
+            if(evt.object() != element || element.getLexicalInfo() == null
+                    || element.getLexicalInfo().getOriginalRange() == null) {
+                return;
+            }
+
+            // Parent links and metadata updates are not source edits.
+            if("parent".equals(evt.propertyName()) || "payload".equals(evt.propertyName())
+                    || "codeRange".equals(evt.propertyName()) || "lexicalInfo".equals(evt.propertyName())
+                    || "ruleMapShellLexicalInfo".equals(evt.propertyName())) {
+                return;
+            }
+
+            boolean isModelType = element.vmf().reflect().propertyByName(evt.propertyName()).
+                    map(p->p.getType().isModelType()).orElse(false);
+            // Keep adjacent model elements from merging into a single token.
+            if(isModelType) {
+                // if the property is a single object, it's simple, we just add one ws in front of the
+                // ignored-pieces-of-text info
+                if(evt.getType() == eu.mihosoft.vmf.runtime.core.Change.ChangeType.PROPERTY) {
+                    // retrieve the element
+                    CodeElement e = evt.propertyChange().map(pC->pC.newValue()).
+                            filter(pC->pC instanceof CodeElement).map(pC->(CodeElement)pC).orElse(null);
+                    // add ws to the ignored-pieces-of-text info
+                    // (if present and no space already in front of it)
+                    addWhiteSpaceInFrontOfElementIfNotAlreadyPresent(e);
+                } else if(evt.getType() == eu.mihosoft.vmf.runtime.core.Change.ChangeType.LIST) {
+                    eu.mihosoft.vcollections.VListChangeEvent<?> listChange =
+                            evt.listChange().orElse(null);
+                    if(listChange != null && listChange.wasSet()) {
+                        // in-place replace of a child: keep parent trivia; ensure WS on new child
+                        listChange.added().elements().stream().
+                                filter(o->o instanceof CodeElement).map(o->(CodeElement)o).
+                                forEach(codeElement -> addWhiteSpaceInFrontOfElementIfNotAlreadyPresent(codeElement));
+                        return;
+                    }
+                    mutatingTrivia[0] = true;
+                    try {
+                        // Splice parent bracket/comma trivia for '[ a (',' a)* ]' / '{ a (',' a)* }'
+                        // shapes; fall back to add-only WS padding if unrecognized.
+                        spliceModelTypedDelimitedListTrivia(element, evt.propertyName(), listChange);
+                        if(listChange != null) {
+                            listChange.added().elements().stream()
+                                    .filter(CodeElement.class::isInstance).map(CodeElement.class::cast)
+                                    .forEach(${Util.firstToUpper($model.grammarName)}TriviaSupport::addWhiteSpaceInFrontOfElementIfNotAlreadyPresent);
+                        }
+                    } finally {
+                        mutatingTrivia[0] = false;
+                    }
+                }
+            } else {
+                // Non-model (primitive/string) edits: token *text* comes from the
+                // property value on unparse; trivia only stores hidden text *before*
+                // each terminal. Keep trivia when the terminal footprint is unchanged
+                // (in-place list set / non-null property rewrite). For structural
+                // head-separator list add/remove (bare or parenthesized
+                // 'item (',' item)*'), splice trivia slots; otherwise clear.
+                if(evt.getType() == eu.mihosoft.vmf.runtime.core.Change.ChangeType.LIST) {
+                    eu.mihosoft.vcollections.VListChangeEvent<?> listChange =
+                            evt.listChange().orElse(null);
+                    if(listChange != null && listChange.wasSet()) {
+                        // in-place value rewrite: keep trivia; drop original lexeme
+                        // for the replaced index so unparse uses the converter.
+                        invalidateOriginalLexemes(element, evt.propertyName(), listChange);
+                        return;
+                    }
+                    mutatingTrivia[0] = true;
+                    try {
+                        if(!spliceDelimitedPrimitiveListTrivia(
+                                element, evt.propertyName(), listChange)) {
+                            element.getLexicalInfo().getTriviaPieces().clear();
+                            element.setRuleMapShellLexicalInfo(null);
+                        }
+                        spliceOriginalLexemesForListChange(element, evt.propertyName(), listChange);
+                    } finally {
+                        mutatingTrivia[0] = false;
+                    }
+                    return;
+                }
+                if(evt.getType() == eu.mihosoft.vmf.runtime.core.Change.ChangeType.PROPERTY) {
+                    eu.mihosoft.vmf.runtime.core.PropertyChange propertyChange =
+                            evt.propertyChange().orElse(null);
+                    if(propertyChange != null
+                            && propertyChange.oldValue() != null
+                            && propertyChange.newValue() != null) {
+                        invalidateOriginalLexeme(element, evt.propertyName(), -1);
+                        return;
+                    }
+                    // null↔value: update optional presence; preserve leading trivia so
+                    // rule keywords keep their inter-rule whitespace. Value→null leaves
+                    // states alone (unparser skips property-required optional groups).
+                    if(propertyChange != null
+                            && (propertyChange.oldValue() == null)
+                            != (propertyChange.newValue() == null)) {
+                        mutatingTrivia[0] = true;
+                        try {
+                            updateOptionalPresenceForNullValueToggle(
+                                    element, propertyChange.newValue() != null);
+                            invalidateOriginalLexeme(element, evt.propertyName(), -1);
+                        } finally {
+                            mutatingTrivia[0] = false;
+                        }
+                        return;
+                    }
+                }
+                mutatingTrivia[0] = true;
+                try {
+                    element.getLexicalInfo().getTriviaPieces().clear();
+                    element.setRuleMapShellLexicalInfo(null);
+                } finally {
+                    mutatingTrivia[0] = false;
+                }
+            }
+        }, false);
+    }
+
     /**
      * Surgical trivia splice for delimited primitive lists:
      * <ul>
