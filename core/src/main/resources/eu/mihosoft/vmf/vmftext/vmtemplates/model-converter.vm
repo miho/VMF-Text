@@ -772,33 +772,59 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
           withCharPosInLine(t.getCharPositionInLine()).withLine(t.getLine()).build();
     }
 
+    /** Inclusive end in ANTLR coordinates (one-based lines, zero-based code points). */
     public static CodeLocation tokenToCodeLocationStop(Token t, ParserRuleContext ctx) {
-        int startIndex = t.getStartIndex();
-        int stopIndex = t.getStopIndex();
-        int length = stopIndex - startIndex;
-
-        return CodeLocation.newBuilder().
-            withIndex(stopIndex).
-            withCharPosInLine(t.getCharPositionInLine()+length).
-            withLine(/*TODO 14.02.2018 does not work for multiple-line-tokens*/t.getLine()).build();
+        int start = t.getStartIndex();
+        int end = t.getStopIndex();
+        int line = t.getLine();
+        int column = t.getCharPositionInLine();
+        CharStream input = t.getInputStream();
+        if(t.getType() == Token.EOF && end >= 0) {
+            // EOF is just past the last character. If that character is LF,
+            // find its column on the previous line without moving the stream.
+            if(column > 0) {
+                column--;
+            } else if(input != null && end < input.size()) {
+                line = Math.max(1, line - 1);
+                for(int i = end - 1; i >= 0; i--) {
+                    int offset = i - input.index();
+                    if(input.LA(offset < 0 ? offset : offset + 1) == '\n') {
+                        break;
+                    }
+                    column++;
+                }
+            }
+        } else if(end > start) {
+            // Count only the characters BEFORE the inclusive stop, using the
+            // original input even if a lexer action changed the token text.
+            column += end - start;
+            if(input != null && start >= 0 && end < input.size()) {
+                String prefix = input.getText(org.antlr.v4.runtime.misc.Interval.of(start, end - 1));
+                int lastBreak = -1;
+                for(int i = prefix.indexOf('\n'); i >= 0; i = prefix.indexOf('\n', i + 1)) {
+                    line++;
+                    lastBreak = i;
+                }
+                if(lastBreak >= 0) {
+                    column = prefix.codePointCount(lastBreak + 1, prefix.length());
+                }
+            }
+        }
+        return CodeLocation.newBuilder().withIndex(end).withLine(line).withCharPosInLine(column).build();
     }
 
+    /** Empty matches use the insertion position and an inclusive stop index of start - 1. */
     public static CodeRange ctxToCodeRange(ParserRuleContext ctx) {
-      // consider for stop line: https://stackoverflow.com/a/17487805
-      CodeRange.Builder builder = CodeRange.newBuilder().withStart(tokenToCodeLocationStart(ctx.start));
-      CodeLocation start = tokenToCodeLocationStart(ctx.start);
-      CodeLocation stop;
-
-      if(ctx.stop==null) {
-        // if no stop is present use start token
-        stop = tokenToCodeLocationStop(ctx.start,ctx);
-        builder.withStop(stop);
-      } else {
-        stop = tokenToCodeLocationStop(ctx.stop,ctx);
-        builder.withStop(stop);
-      }
-
-      return builder.withLength(stop.getIndex()-start.getIndex()+1/*+1 because of inclusive vs. exclusive*/).build();
+        CodeLocation start = tokenToCodeLocationStart(ctx.start);
+        CodeLocation stop;
+        if(ctx.stop == null || ctx.stop.getStopIndex() < start.getIndex()) {
+            stop = CodeLocation.newBuilder().withIndex(start.getIndex() - 1)
+                    .withLine(start.getLine()).withCharPosInLine(start.getCharPosInLine()).build();
+        } else {
+            stop = tokenToCodeLocationStop(ctx.stop, ctx);
+        }
+        return CodeRange.newBuilder().withStart(start).withStop(stop)
+                .withLength(stop.getIndex() - start.getIndex() + 1).build();
     }
 
     /**

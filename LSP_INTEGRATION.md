@@ -24,25 +24,47 @@ the same for any generated grammar API.
 | `formatting` | a custom formatter passed to the unparser (`unparser.setFormatter(…)`) |
 | hover, definition, completion | yours to build — VMF-Text has no name resolution or scoping; the model plus `pathToRoot()` gives you the syntactic context |
 
-Every generated model type extends `CodeElement`, so every node carries its
-original source range:
+## Converting original source ranges
+
+A parsed `CodeElement` carries a `CodeRange` in the original input. ANTLR
+lines start at 1. Absolute indices and columns start at 0 and count Unicode
+code points. The stop position is **inclusive**, including on the last line
+of a multiline token. LF advances the line, so CRLF advances it once. EOF
+adds no character. For a rule that matches EOF the last input character can
+be the stop. An empty match has length zero, stop index `start - 1` and the
+insertion line and column at both ends. A newly built node may have no range.
+
+LSP ranges use zero-based lines and an **exclusive** end. For the default
+UTF-16 encoding, use the same source revision that produced the model.
+Convert both absolute boundaries, including any supplementary characters
+before or inside the selection. For example, in `["🥝", 123]` the number has
+code-point columns 6 through 8 and UTF-16 span `[7, 10)`.
 
 ```java
-CodeRange r = element.getCodeRange();
-r.getStart().getLine();          // 1-based (ANTLR convention)
-r.getStart().getCharPosInLine(); // 0-based
-```
+static Position position(String text, int codePointIndex) {
+    int offset = text.offsetByCodePoints(0, codePointIndex);
+    int line = 0;
+    int lineStart = 0;
+    for (int i = 0; i < offset; i++) {
+        if (text.charAt(i) == '\n') {
+            line++;
+            lineStart = i + 1;
+        }
+    }
+    return new Position(line, offset - lineStart);
+}
 
-LSP positions are 0-based in both line and character — subtract 1 from the
-line:
-
-```java
-static Range toLspRange(CodeRange r) {
-    return new Range(
-        new Position(r.getStart().getLine() - 1, r.getStart().getCharPosInLine()),
-        new Position(r.getStop().getLine() - 1, r.getStop().getCharPosInLine()));
+static Range toLspRange(String text, CodeRange r) {
+    int start = r.getStart().getIndex();
+    return new Range(position(text, start), position(text, start + r.getLength()));
 }
 ```
+
+[SourceCoordinatesTest](test-suite/src/test/java/eu/mihosoft/vmftext/tests/SourceCoordinatesTest.java)
+checks the selected substrings without an editor dependency. For many queries,
+cache line starts and code-point offsets per source revision. If the client
+negotiates another position encoding, count UTF-8 bytes or UTF-32 code points
+from the start of the line as appropriate.
 
 ## Diagnostics
 
@@ -59,12 +81,21 @@ void reparse(String uri, String text) {
         public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol,
                                 int line, int charPositionInLine, String msg,
                                 RecognitionException e) {
-            Position p = new Position(line - 1, charPositionInLine);
+            int from = 0;
+            for (int i = 1; i < line; i++) {
+                from = text.indexOf('\n', from) + 1;
+            }
+            int offset = text.offsetByCodePoints(from, charPositionInLine);
+            Position p = new Position(line - 1, offset - from);
             diagnostics.add(new Diagnostic(new Range(p, p), msg,
                     DiagnosticSeverity.Error, "vmf-text"));
         }
     });
-    models.put(uri, parser.parse(text));
+    try {
+        models.put(uri, parser.parse(text));
+    } catch (Java24ModelParser.SyntaxErrorException ex) {
+        models.remove(uri); // the listener has already collected the diagnostics
+    }
     client.publishDiagnostics(new PublishDiagnosticsParams(uri, diagnostics));
 }
 ```
@@ -79,8 +110,8 @@ List<DocumentSymbol> symbols = model.vmf().content()
         .map(m -> new DocumentSymbol(
                 m.getMethodName().getText(),
                 SymbolKind.Method,
-                toLspRange(m.getCodeRange()),           // full declaration
-                toLspRange(m.getMethodName().getCodeRange()))) // selection
+                toLspRange(text, m.getCodeRange()),           // full declaration
+                toLspRange(text, m.getMethodName().getCodeRange()))) // selection
         .collect(Collectors.toList());
 ```
 
@@ -97,7 +128,7 @@ a minimal effective change — no reformatting noise in the user's diff:
 
 ```java
 model.vmf().content().stream(MethodDeclaration.class)
-     .filter(m -> contains(m.getMethodName().getCodeRange(), params.getPosition()))
+     .filter(m -> contains(toLspRange(text, m.getMethodName().getCodeRange()), params.getPosition()))
      .forEach(m -> m.getMethodName().setText(params.getNewName()));
 
 String newText = new Java24ModelUnparser().unparse(model);
