@@ -33,6 +33,7 @@ import eu.mihosoft.vmf.vmftext.grammar.antlr4.ANTLRv4Lexer;
 import eu.mihosoft.vmf.vmftext.grammar.antlr4.ANTLRv4Parser;
 import eu.mihosoft.vmf.vmftext.grammar.target.AntlrTargetOptionalStateProvider;
 import eu.mihosoft.vmf.vmftext.grammar.target.JavaAntlrOptionalStateProvider;
+import eu.mihosoft.vmf.vmftext.grammar.unparser.GrammarMultiplicity;
 import eu.mihosoft.vmf.vmftext.grammar.unparser.UPRuleUtil;
 import groovy.lang.GroovyClassLoader;
 import org.antlr.v4.runtime.*;
@@ -197,6 +198,7 @@ public class VMFText {
             GrammarAndUnparser conversionResult = convertGrammarToModel(grammar, lexerGrammar);
             GrammarModel model = conversionResult.model;
             model.setPackageName(packageName);
+            GrammarMultiplicity.apply(model, conversionResult.unparserModel);
             model.setUnparserLexerClassName(model.getTokenVocab() == null
                     ? model.getGrammarName() + "ModelUnparserGrammarLexer"
                     : packageName + ".parser." + model.getLexerClassName());

@@ -186,6 +186,36 @@ TypeMap() {
 
 Finally, call the `vmfTextGenCode` task to generate the implementation.
 
+## Checking an edit before saving
+
+On the development snapshot, `unparseChecked(model)` returns text only when
+VMF validation succeeds and the complete output reparses to an equal model.
+It uses the configured formatter. Ordinary `unparse(model)` skips these checks.
+
+```java
+var result = new ArrayLangModelUnparser().unparseChecked(model);
+if (result.isValid()) {
+    Files.writeString(path, result.getText().orElseThrow());
+} else {
+    for (var error : result.getDiagnostics()) {
+        System.err.println(error.getPath() + " " + error.getMessage());
+    }
+}
+```
+
+VMF checks required values at validation time, so you can still make
+intermediate edits. In ArrayLang, clearing `values` gives a `MULTIPLICITY`
+diagnostic for `/root/values` with expected bound `at least 1`. Optional
+groups and alternatives only contribute bounds shared by every applicable
+alternative. The converter can also produce a spelling such as `1.0E7`
+that the grammar rejects. A `SYNTAX` diagnostic identifies the expected
+`DOUBLE` and the zero-based list index.
+
+Diagnostics expose the rule, property path, index (`-1` when inapplicable),
+expectation, message and original range of the owning rule when available.
+The first syntax error is mapped to a rendered property when possible.
+Failures outside a property and a semantic mismatch are reported on the root.
+
 ## Source-Preserving Persistence
 
 VMF-Text now generates a small source bundle helper for every grammar. A source

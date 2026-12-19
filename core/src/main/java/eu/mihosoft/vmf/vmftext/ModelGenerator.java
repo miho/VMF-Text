@@ -296,6 +296,18 @@ public class ModelGenerator {
                 }
         );
 
+        try (Resource resource = fileset.open(TypeUtil.computeFileNameFromJavaFQN(
+                model.getPackageName() + ".unparser." + model.getGrammarName() + "UnparseResult"));
+             Writer w = resource.open()) {
+            VelocityContext context = new VelocityContext();
+            context.put("model", model);
+            context.put("modelPackageName", model.getPackageName());
+            mergeTemplate("checked-unparse", engine, context, w);
+        } catch (IOException e) {
+            throw new VMFTextGenerationException("Cannot generate checked unparser for "
+                    + model.getGrammarName(), e);
+        }
+
         try (Resource resource =
                      fileset.open(TypeUtil.computeFileNameFromJavaFQN(
                              model.getPackageName()+".unparser.Formatter"));

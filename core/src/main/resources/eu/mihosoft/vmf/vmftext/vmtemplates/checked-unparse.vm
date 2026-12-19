@@ -1,0 +1,246 @@
+#*
+ * Copyright 2017-2018 Michael Hoffer <info@michaelhoffer.de>. All rights reserved.
+ * Copyright 2017-2018 Goethe Center for Scientific Computing, University Frankfurt. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * If you use this software for scientific research then please cite the following publication(s):
+ *
+ * M. Hoffer, C. Poliwoda, & G. Wittum. (2013). Visual reflection library:
+ * a framework for declarative GUI programming on the Java platform.
+ * Computing and Visualization in Science, 2013, 16(4),
+ * 181–192. http://doi.org/10.1007/s00791-014-0230-y
+ *#
+package ${modelPackageName}.unparser;
+
+import ${modelPackageName}.CodeElement;
+import ${modelPackageName}.CodeRange;
+import ${modelPackageName}.${model.grammarName}Model;
+import ${modelPackageName}.parser.${model.grammarName}ModelParser;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.antlr.v4.runtime.BaseErrorListener;
+import org.antlr.v4.runtime.RecognitionException;
+import org.antlr.v4.runtime.Recognizer;
+
+/** A checked render returns text only after a successful semantic round trip. */
+public final class ${model.grammarName}UnparseResult {
+    public enum Kind { MULTIPLICITY, RENDER, SYNTAX, SEMANTIC_MISMATCH }
+
+    public static final class Diagnostic {
+        private final Kind kind;
+        private final String rule;
+        private final String path;
+        private final int index;
+        private final String expected;
+        private final String message;
+        private final CodeRange range;
+
+        private Diagnostic(Kind kind, CodeElement owner, String property, int index,
+                           String expected, String message) {
+            this.kind = kind;
+            String type = owner == null ? "${model.rootClass().nameWithUpper()}"
+                    : owner.vmf().reflect().type().getName();
+            this.rule = type.substring(type.lastIndexOf('.') + 1);
+            this.path = pathOf(owner) + (property == null ? "" : "/" + property);
+            this.index = index;
+            this.expected = expected;
+            this.message = message;
+            this.range = owner == null ? null : owner.getCodeRange();
+        }
+
+        public Kind getKind() { return kind; }
+        public String getRule() { return rule; }
+        /** Path from /root, including indices of containing lists. */
+        public String getPath() { return path; }
+        /** Zero-based index in the final property, or -1 if inapplicable. */
+        public int getIndex() { return index; }
+        public String getExpected() { return expected; }
+        public String getMessage() { return message; }
+        /** Original range of the owning rule, when it was parsed from source. */
+        public Optional<CodeRange> getRange() { return Optional.ofNullable(range); }
+    }
+
+    private final String text;
+    private final List<Diagnostic> diagnostics;
+
+    private ${model.grammarName}UnparseResult(String text, List<Diagnostic> diagnostics) {
+        this.text = text;
+        this.diagnostics = List.copyOf(diagnostics);
+    }
+
+    public boolean isValid() { return diagnostics.isEmpty(); }
+    public Optional<String> getText() { return Optional.ofNullable(text); }
+    public List<Diagnostic> getDiagnostics() { return diagnostics; }
+
+    private static String pathOf(CodeElement owner) {
+        if (owner == null || owner.getParent() == null) {
+            return "/root";
+        }
+        CodeElement parent = owner.getParent();
+        for (var property : parent.vmf().reflect().properties()) {
+            Object value = property.get();
+            if (value == owner) {
+                return pathOf(parent) + "/" + property.getName();
+            }
+            if (value instanceof List<?>) {
+                List<?> values = (List<?>) value;
+                for (int i = 0; i < values.size(); i++) {
+                    if (values.get(i) == owner) {
+                        return pathOf(parent) + "/" + property.getName() + "/" + i;
+                    }
+                }
+            }
+        }
+        return "/root";
+    }
+
+    // Only checked output tracks token spans. A speculative alternative owns its
+    // own buffer and spans, which are transferred together only on acceptance.
+    private static final class Span {
+        final Formatter.RuleInfo info;
+        final String property;
+        final int index;
+        int start;
+        int end;
+
+        Span(Formatter.RuleInfo info, String property, int index, int start, int end) {
+            this.info = info;
+            this.property = property;
+            this.index = index;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
+    private static final class TraceWriter extends PrintWriter {
+        final StringWriter buffer;
+        final List<Span> spans = new ArrayList<>();
+
+        TraceWriter(StringWriter buffer) {
+            super(buffer);
+            this.buffer = buffer;
+        }
+
+        int position() { return buffer.getBuffer().length(); }
+
+        Span at(int offset) {
+            for (Span span : spans) {
+                if (offset >= span.start && offset < span.end) {
+                    return span;
+                }
+            }
+            return null;
+        }
+    }
+
+    static PrintWriter buffer(PrintWriter parent, StringWriter buffer) {
+        return parent instanceof TraceWriter ? new TraceWriter(buffer) : new PrintWriter(buffer);
+    }
+
+    static void accept(PrintWriter parent, PrintWriter child, String value) {
+        if (parent instanceof TraceWriter && child instanceof TraceWriter) {
+            TraceWriter trace = (TraceWriter) parent;
+            int base = trace.position();
+            for (Span span : ((TraceWriter) child).spans) {
+                span.start += base;
+                span.end += base;
+                trace.spans.add(span);
+            }
+        }
+        parent.print(value);
+    }
+
+    static void render(${model.grammarName}ModelUnparser printer, Formatter.RuleInfo info,
+                       PrintWriter out, String value, String property, int index) {
+        TraceWriter trace = out instanceof TraceWriter ? (TraceWriter) out : null;
+        int start = trace == null ? 0 : trace.position();
+        printer.getFormatter().render(printer, info, out, value);
+        if (trace != null && trace.position() > start) {
+            trace.spans.add(new Span(info, property, index, start, trace.position()));
+        }
+    }
+
+    static ${model.grammarName}UnparseResult check(${model.grammarName}ModelUnparser printer,
+                                                ${model.grammarName}Model model) {
+        List<Diagnostic> errors = new ArrayList<>();
+        CodeElement root = model.getRoot();
+        for (var violation : model.vmf().content().validate().getMultiplicityViolations()) {
+            var property = violation.getProperty();
+            var bounds = property.getMultiplicity();
+            CodeElement owner = violation.getObject() instanceof CodeElement
+                    ? (CodeElement) violation.getObject() : root;
+            String expected = violation.getActualCount() < bounds.getLower()
+                    ? "at least " + bounds.getLower() : "at most " + bounds.getUpper();
+            errors.add(new Diagnostic(Kind.MULTIPLICITY, owner,
+                    violation.getObject() == model ? null : property.getName(), -1,
+                    expected, property.getName() + " requires " + expected
+                            + " value(s), found " + violation.getActualCount()));
+        }
+        if (!errors.isEmpty()) {
+            return new ${model.grammarName}UnparseResult(null, errors);
+        }
+
+        TraceWriter trace = new TraceWriter(new StringWriter());
+        try {
+            printer.unparse(model, trace);
+            trace.flush();
+        } catch (RuntimeException ex) {
+            errors.add(new Diagnostic(Kind.RENDER, root, null, -1, "renderable model", ex.toString()));
+            return new ${model.grammarName}UnparseResult(null, errors);
+        }
+
+        String candidate = trace.buffer.toString();
+        ${model.grammarName}ModelParser parser = new ${model.grammarName}ModelParser();
+        parser.setConsoleOutputDisabled(true);
+        parser.getErrorListeners().add(new BaseErrorListener() {
+            @Override
+            public void syntaxError(Recognizer<?, ?> recognizer, Object symbol, int line,
+                                    int column, String message, RecognitionException cause) {
+                // Report the first error, before ANTLR recovery can cascade.
+                if (!errors.isEmpty()) {
+                    return;
+                }
+                int lineStart = 0;
+                for (int i = 1; i < line; i++) {
+                    lineStart = candidate.indexOf('\n', lineStart) + 1;
+                }
+                int offset = candidate.offsetByCodePoints(lineStart, column);
+                Span span = trace.at(offset);
+                String location = "line " + line + ":" + column + " " + message;
+                if (span == null) {
+                    errors.add(new Diagnostic(Kind.SYNTAX, root, null, -1, "valid document", location));
+                } else {
+                    errors.add(new Diagnostic(Kind.SYNTAX, span.info.getParentObject(),
+                            span.property, span.index, span.info.getRuleName()
+                                    .orElse(span.info.getGrammarText()), location));
+                }
+            }
+        });
+        try {
+            if (!model.equals(parser.parse(candidate))) {
+                errors.add(new Diagnostic(Kind.SEMANTIC_MISMATCH, root, null, -1,
+                        "equivalent model", "Reparsing the output changed the model"));
+            }
+        } catch (RuntimeException ex) {
+            if (errors.isEmpty()) {
+                errors.add(new Diagnostic(Kind.SYNTAX, root, null, -1, "valid document", ex.toString()));
+            }
+        }
+        return new ${model.grammarName}UnparseResult(errors.isEmpty() ? candidate : null, errors);
+    }
+}

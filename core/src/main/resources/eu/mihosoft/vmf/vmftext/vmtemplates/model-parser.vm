@@ -38,6 +38,7 @@ interface ${Util.firstToUpper($model.grammarName)}Model {
    * model's equality and containment-tree traversal cover the whole tree.
    */
   @eu.mihosoft.vmf.core.Contains
+  @eu.mihosoft.vmf.core.Multiplicity(lower = 1)
   ${model.rootClass().nameWithUpper()} getRoot();
 
 #end

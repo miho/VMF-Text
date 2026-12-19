@@ -314,6 +314,12 @@ public class UnparserCodeGenerator {
         w.append('\n');
 
         w.append('\n');
+        String resultType = gModel.getGrammarName() + "UnparseResult";
+        w.append("  /** Validate, render, parse the entire output and compare the semantic model. */\n");
+        w.append("  public " + resultType + " unparseChecked(" + gModel.getGrammarName() + "Model model) {\n");
+        w.append("    return " + resultType + ".check(this, model);\n");
+        w.append("  }\n\n");
+
         w.append("  public String unparse(" + gModel.getGrammarName()+"Model model) {").append('\n');
         w.append("    java.io.StringWriter output = new java.io.StringWriter();\n" +
                  "    PrintWriter pw = new PrintWriter(output);\n" +
@@ -1031,7 +1037,7 @@ public class UnparserCodeGenerator {
         } else {
 
             w.append("    java.io.StringWriter output = new java.io.StringWriter();").append('\n');
-            w.append("    PrintWriter internalW = new PrintWriter(output);").append('\n');
+            w.append("    PrintWriter internalW = " + gModel.getGrammarName() + "UnparseResult.buffer(w, output);").append('\n');
 
         }
 
@@ -1078,7 +1084,7 @@ public class UnparserCodeGenerator {
             w.append("    String s = output.toString();").append('\n');
 
             w.append("\n    if( match" + altName + "(s) ) {").append('\n');
-            w.append("        w.print(s /*+ \" \"*/);").append('\n');
+            w.append("        " + gModel.getGrammarName() + "UnparseResult.accept(w, internalW, s);").append('\n');
 
             w.append('\n');
             w.append("        getUnparser().getFormatter().acceptState();").append('\n');
@@ -1641,6 +1647,14 @@ public class UnparserCodeGenerator {
         }
     }
 
+    private static void renderProperty(Writer w, String indent, RuleClass rule, String property,
+                                       String indexName, String value) throws IOException {
+        // List conversions have already advanced the cursor for the current token.
+        String index = indexName == null ? "-1" : indexName + ".get() - 1";
+        w.append(indent + rule.getModel().getGrammarName() + "UnparseResult.render(unparser, ruleInfo, internalW, "
+                + value + ", \"" + StringUtil.firstToLower(property) + "\", " + index + ");\n");
+    }
+
     private static void generateNamedElementCode(Writer w, String indent, UnparserModel model, UPNamedElement sre,
                                                  UPRule rule, RuleClass gRule, GrammarModel gModel,
                                                  boolean noCheck) throws IOException {
@@ -1694,7 +1708,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"          getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"            // internalW.print(s);").append('\n');
-                        w.append(indent + "          getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "          ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"          }").append('\n');
                         w.append(indent+"          getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"        }").append('\n');
@@ -1714,7 +1728,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"      getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"      if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"        // internalW.print(listElemObj);").append('\n');
-                        w.append(indent+"        getUnparser().getFormatter().render( unparser, ruleInfo, internalW, listElemObj);").append('\n');
+                        renderProperty(w, indent + "        ", gRule, sre.getName(), indexName, "listElemObj");
                         w.append(indent+"      }").append('\n');
                         w.append(indent+"      getUnparser().getFormatter().post( unparser, ruleInfo, internalW);").append('\n');
                     }
@@ -1751,7 +1765,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"          getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"            // internalW.print(s);").append('\n');
-                        w.append(indent+"            getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "            ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"          }").append('\n');
                         w.append(indent+"          getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"        }").append('\n');
@@ -1774,7 +1788,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"          getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"            // internalW.print(s);").append('\n');
-                        w.append(indent+"            getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "            ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"          }").append('\n');
                         w.append(indent+"          getUnparser().getFormatter().post( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"        }").append('\n');
@@ -1810,7 +1824,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"          getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"            // internalW.print(s);").append('\n');
-                        w.append(indent+"            getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "            ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"          }").append('\n');
                         w.append(indent+"          getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"        }").append('\n');
@@ -1832,7 +1846,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"          getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"            // internalW.print(s);").append('\n');
-                        w.append(indent+"            getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "            ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"          }").append('\n');
                         w.append(indent+"          getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"        }").append('\n');
@@ -1871,7 +1885,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"            getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"            if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"              // internalW.print(s);").append('\n');
-                        w.append(indent+"              getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "              ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"            }").append('\n');
                         w.append(indent+"            getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          }").append('\n');
@@ -1893,7 +1907,7 @@ public class UnparserCodeGenerator {
                         w.append(indent+"            getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"            if(!ruleInfo.isConsumed()) {").append('\n');
                         w.append(indent+"              // internalW.print(s);").append('\n');
-                        w.append(indent+"              getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                        renderProperty(w, indent + "              ", gRule, sre.getName(), indexName, "s");
                         w.append(indent+"            }").append('\n');
                         w.append(indent+"            getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                         w.append(indent+"          }").append('\n');
@@ -1937,7 +1951,7 @@ public class UnparserCodeGenerator {
                 w.append(indent + "        getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent + "          if(!ruleInfo.isConsumed()) {").append('\n');
                 w.append(indent + "            // internalW.print(s);").append('\n');
-                w.append(indent + "            getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                renderProperty(w, indent + "            ", gRule, sre.getName(), null, "s");
                 w.append(indent + "          }").append('\n');
                 w.append(indent + "        getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent + "      }").append('\n');
@@ -1962,7 +1976,7 @@ public class UnparserCodeGenerator {
                 w.append(indent + "        getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent + "        if(!ruleInfo.isConsumed()) {").append('\n');
                 w.append(indent + "          // internalW.print(s);").append('\n');
-                w.append(indent + "          getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                renderProperty(w, indent + "          ", gRule, sre.getName(), null, "s");
                 w.append(indent + "        }").append('\n');
                 w.append(indent + "        getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                 if(sre.ebnfOptional()) {
@@ -2009,7 +2023,7 @@ public class UnparserCodeGenerator {
                 w.append(indent+"        getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent+"        if(!ruleInfo.isConsumed()) {").append('\n');
                 w.append(indent+"          // internalW.print(s);").append('\n');
-                w.append(indent+"          getUnparser().getFormatter().render( unparser, ruleInfo, internalW, s);").append('\n');
+                renderProperty(w, indent + "          ", gRule, sre.getName(), indexName, "s");
                 w.append(indent+"        }").append('\n');
                 w.append(indent+"        getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent+"      }").append('\n');
@@ -2030,7 +2044,7 @@ public class UnparserCodeGenerator {
                 w.append(indent+"      getUnparser().getFormatter().pre( unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent+"      if(!ruleInfo.isConsumed()) {").append('\n');
                 w.append(indent+"        // internalW.print(" + propName + ");").append('\n');
-                w.append(indent+"        getUnparser().getFormatter().render( unparser, ruleInfo, internalW, " + propName + ");").append('\n');
+                renderProperty(w, indent + "        ", gRule, sre.getName(), null, propName);
                 w.append(indent+"      }").append('\n');
                 w.append(indent+"      getUnparser().getFormatter().post(unparser, ruleInfo, internalW);").append('\n');
                 w.append(indent+"      // string type: we define the property as used/consumed").append('\n');
