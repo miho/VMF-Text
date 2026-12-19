@@ -219,8 +219,6 @@ public class UnparserCodeGenerator {
         w.append("package " + gModel.getPackageName()+".unparser;").append('\n').append('\n');
 
         w.append("// Java API imports").append('\n');
-        w.append("import java.io.UnsupportedEncodingException;").append('\n');
-        w.append("import java.io.ByteArrayOutputStream;").append('\n');
         w.append("import java.io.Writer;").append('\n');
         w.append("import java.io.PrintWriter;").append('\n').append('\n');
         w.append("import java.util.function.BiFunction;").append('\n');
@@ -317,7 +315,7 @@ public class UnparserCodeGenerator {
 
         w.append('\n');
         w.append("  public String unparse(" + gModel.getGrammarName()+"Model model) {").append('\n');
-        w.append("    ByteArrayOutputStream output = new ByteArrayOutputStream();\n" +
+        w.append("    java.io.StringWriter output = new java.io.StringWriter();\n" +
                  "    PrintWriter pw = new PrintWriter(output);\n" +
                  "    unparse(model,pw);\n" +
                  "    pw.close();\n" +
@@ -330,7 +328,7 @@ public class UnparserCodeGenerator {
             String ruleUnparserInstanceName = StringUtil.firstToLower(r.getName())+"Unparser";
             w.append('\n');
             w.append("  public String unparse(" + ruleName+" rule) {").append('\n');
-            w.append("    ByteArrayOutputStream output = new ByteArrayOutputStream();\n" +
+            w.append("    java.io.StringWriter output = new java.io.StringWriter();\n" +
                      "    PrintWriter pw = new PrintWriter(output);\n" +
                      "    unparse(rule,pw);\n" +
                      "    pw.close();\n" +
@@ -397,7 +395,7 @@ public class UnparserCodeGenerator {
             w.append("  }").append('\n');
             w.append('\n');
             w.append("  public String unparse(" + ruleName+" rule) {").append('\n');
-            w.append("    ByteArrayOutputStream output = new ByteArrayOutputStream();\n" +
+            w.append("    java.io.StringWriter output = new java.io.StringWriter();\n" +
                      "    PrintWriter pw = new PrintWriter(output);\n" +
                      "    unparse(rule,pw);\n" +
                      "    pw.close();\n" +
@@ -529,8 +527,6 @@ public class UnparserCodeGenerator {
                 w.append("package " + gModel.getPackageName()+".unparser;").append('\n').append('\n');
 
                 w.append("// Java API imports").append('\n');
-                w.append("import java.io.UnsupportedEncodingException;").append('\n');
-                w.append("import java.io.ByteArrayOutputStream;").append('\n');
                 w.append("import java.io.Writer;").append('\n');
                 w.append("import java.io.PrintWriter;").append('\n');
                 w.append("import java.util.Deque;").append('\n');
@@ -1034,7 +1030,7 @@ public class UnparserCodeGenerator {
             w.append("    PrintWriter internalW = w;").append('\n');
         } else {
 
-            w.append("    ByteArrayOutputStream output = new ByteArrayOutputStream();").append('\n');
+            w.append("    java.io.StringWriter output = new java.io.StringWriter();").append('\n');
             w.append("    PrintWriter internalW = new PrintWriter(output);").append('\n');
 
         }
@@ -1079,14 +1075,7 @@ public class UnparserCodeGenerator {
             w.append('\n');
 
 
-            w.append("\n    String s;").append('\n');
-
-            w.append("    try {").append('\n');
-            w.append("        s = output.toString(\"UTF-8\");").append('\n');
-            w.append("    } catch(UnsupportedEncodingException ex) {").append('\n');
-            w.append("        s = output.toString();").append("\n");
-            w.append("        ex.printStackTrace();").append('\n');
-            w.append("    }").append('\n');
+            w.append("    String s = output.toString();").append('\n');
 
             w.append("\n    if( match" + altName + "(s) ) {").append('\n');
             w.append("        w.print(s /*+ \" \"*/);").append('\n');

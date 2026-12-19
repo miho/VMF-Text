@@ -43,23 +43,13 @@ public class StringUtil {
 
     public static String escapeJavaStyleString(String str, boolean escapeSingleQuote) {
 
-        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-        java.io.PrintWriter w = new java.io.PrintWriter(output);
-
+        java.io.StringWriter output = new java.io.StringWriter();
         try {
-            escapeJavaStyleString(w, str, escapeSingleQuote);
+            escapeJavaStyleString(output, str, escapeSingleQuote);
         } catch (IOException e) {
             Logger.error(e, "Failed to escape string");
         }
-
-        w.close();
-
-        try {
-            return output.toString("UTF-8");
-        } catch (java.io.UnsupportedEncodingException e) {
-            Logger.error(e, "Failed to encode escaped string as UTF-8");
-            return output.toString();
-        }
+        return output.toString();
     }
 
     /*

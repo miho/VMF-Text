@@ -98,3 +98,13 @@ test {
     //jvmArgs '-XX:MaxPermSize=256m'
 }
 
+// Keep the charset regression observable even when the build JVM defaults to UTF-8.
+def legacyCharsetTest = tasks.register('legacyCharsetTest', Test) {
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    filter { includeTestsMatching 'eu.mihosoft.vmftext.tests.UnicodeUnparseTest' }
+    defaultCharacterEncoding = 'windows-1252'
+    systemProperty 'vmftext.expectedCharset', 'windows-1252'
+}
+
+test.dependsOn(legacyCharsetTest)
