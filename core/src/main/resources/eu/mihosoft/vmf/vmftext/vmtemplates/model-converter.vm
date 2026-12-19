@@ -606,7 +606,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
    
 #end## if rcls has no classes (we are no rule with labeled rule alts)
     
-    public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} ${rcls.nameWithLower()}, InputStream codeStream) throws IOException {
+    public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, InputStream codeStream) throws IOException {
       CharStream input = CharStreams.fromStream(codeStream);
 
       ${model.lexerClassName} lexer = new ${model.lexerClassName}(input);
@@ -644,7 +644,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
       }
 
       // we use a delegating convert
-      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, ${rcls.nameWithLower()});
+      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, __vmfTarget);
       addHiddenTextToModel(result, parser, tokens, parsedCtx);
       return result;
 
@@ -658,7 +658,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
       }
 
       // we use a non-delegating convert
-      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, ${rcls.nameWithLower()});
+      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, __vmfTarget);
       addHiddenTextToModel(result, parser, tokens, parsedCtx);
       return result;
 #else
@@ -671,22 +671,22 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
       }
 
       // we use a delegating convert (we are the labeled alt)
-      ${rcls.nameWithUpper()} result = (${rcls.nameWithUpper()}) convert((${rcls.getSuperClass().nameWithUpper()}Context)parsedCtx, ${rcls.nameWithLower()});
+      ${rcls.nameWithUpper()} result = (${rcls.nameWithUpper()}) convert((${rcls.getSuperClass().nameWithUpper()}Context)parsedCtx, __vmfTarget);
 
       addHiddenTextToModel(result, parser, tokens, parsedCtx);
       return result;
 #end##  if rcls has child classes    
   }
 
-  public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} ${rcls.nameWithLower()}, File code) throws IOException{
+  public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, File code) throws IOException{
       try(FileInputStream codeStream = new FileInputStream(code)) {
-          return parse(${rcls.nameWithLower()}, codeStream);
+          return parse(__vmfTarget, codeStream);
       }
   }
 
-  public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} ${rcls.nameWithLower()}, String code) {
+  public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, String code) {
       try(InputStream codeStream = new ByteArrayInputStream(code.getBytes(StandardCharsets.UTF_8.name()))) {
-          return parse(${rcls.nameWithLower()}, codeStream);
+          return parse(__vmfTarget, codeStream);
       } catch(Exception ex) {
           throw new RuntimeException(ex);
       }
@@ -705,23 +705,22 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         return convert(ctx, ${rcls.nameWithUpper()}.newInstance());
     }
 
-    private ${rcls.nameWithUpper()} convert(${rcls.nameWithUpper()}Context ctx, ${rcls.nameWithUpper()} ${rcls.nameWithLower()}) {
+    private ${rcls.nameWithUpper()} convert(${rcls.nameWithUpper()}Context ctx, ${rcls.nameWithUpper()} __vmfTarget) {
 
         // ----------------------------------------
         // Initializing Rule Instance
         // ----------------------------------------
 
         // create model instance
-        // ${rcls.nameWithUpper()} ${rcls.nameWithLower()} = ${rcls.nameWithUpper()}.newInstance();
 
         // set code range (converted from antlr start and stop tokens)
-        ${rcls.nameWithLower()}.setCodeRange(ctxToCodeRange(ctx));
+        __vmfTarget.setCodeRange(ctxToCodeRange(ctx));
 
         // ----------------------------------------
         // Initializing Rule Context (transient, for lexical metadata capture)
         // ----------------------------------------
 
-        conversionRuleContexts.put(${rcls.nameWithLower()}, ctx);
+        conversionRuleContexts.put(__vmfTarget, ctx);
 
         // ----------------------------------------
         // Converting Properties
@@ -745,7 +744,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
                 }
                 return __vmfMapped;
             }).collect(Collectors.toList());
-        ${rcls.nameWithLower()}.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
+        __vmfTarget.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
 #else
         // rule-mapped (issue #1): build source '$p.ruleMapSourceTypeName', extract target '${p.type.asJavaTypeNameNoCollections()}'
         // Capture wrapper shell context for token-bearing wrappers (issue #32).
@@ -758,7 +757,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
                     ruleMapShellContexts.put((CodeElement)__vmfMapped, __shellCtx);
                 }
             }
-            ${rcls.nameWithLower()}.set${p.nameWithUpper()}(__vmfMapped);
+            __vmfTarget.set${p.nameWithUpper()}(__vmfMapped);
         }
 #end## if array type
 #else## not rule-mapped
@@ -767,12 +766,12 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         List<${p.type.asJavaTypeNameNoCollections()}> convertedElements$p.nameWithUpper() = ctx.${p.name}.stream().
             map(entry->convert(entry)).collect(Collectors.toList());
         // assign elements to model entity
-        ${rcls.nameWithLower()}.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
+        __vmfTarget.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
 #else
         // convert and assign rule attribute $rcls.nameWithUpper().$p.nameWithLower()
         // if it is present
         if(ctx.${p.name}!=null) {
-            ${rcls.nameWithLower()}.set${p.nameWithUpper()}(convert(ctx.${p.name}));
+            __vmfTarget.set${p.nameWithUpper()}(convert(ctx.${p.name}));
         }
 #end## if array type
 #end## if rule-mapped
@@ -795,13 +794,13 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         // List<String> convertedElements$p.nameWithUpper() = ctx.${p.name}.stream().
         //    map(entry->entry.getText()).collect(Collectors.toList());
         // assign elements to model entity
-        ${rcls.nameWithLower()}.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
+        __vmfTarget.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
         // capture original lexer spellings for exact unparse
         {
-            LexicalInfo __lexInfo = ${rcls.nameWithLower()}.getLexicalInfo();
+            LexicalInfo __lexInfo = __vmfTarget.getLexicalInfo();
             if(__lexInfo == null) {
                 __lexInfo = LexicalInfo.newInstance();
-                ${rcls.nameWithLower()}.setLexicalInfo(__lexInfo);
+                __vmfTarget.setLexicalInfo(__lexInfo);
             }
             for(int __i = 0; __i < ctx.${p.name}.size(); __i++) {
                 var entry = ctx.${p.name}.get(__i);
@@ -820,18 +819,18 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         // if it is present
         if(ctx.${p.name}!=null) {
             // FALLBACK:
-            // ${rcls.nameWithLower()}.set${p.nameWithUpper()}(ctx.${p.name}.getText());
+            // __vmfTarget.set${p.nameWithUpper()}(ctx.${p.name}.getText());
             // Token for lexer/terminal labels; ParserRuleContext for the synthetic
             // any-token stand-in injected for list-labeled '.' (issue #8). Both expose getText().
             var entry = ctx.${p.name};
-            ${rcls.nameWithLower()}.set${p.nameWithUpper()}(${model.getTypeMappings().conversionCodeOfMappingStringToType($rcls.nameWithUpper(), $p.type.getAntlrRuleName())});
+            __vmfTarget.set${p.nameWithUpper()}(${model.getTypeMappings().conversionCodeOfMappingStringToType($rcls.nameWithUpper(), $p.type.getAntlrRuleName())});
             {
-                LexicalInfo __lexInfo = ${rcls.nameWithLower()}.getLexicalInfo();
+                LexicalInfo __lexInfo = __vmfTarget.getLexicalInfo();
                 if(__lexInfo == null) {
                     __lexInfo = LexicalInfo.newInstance();
-                    ${rcls.nameWithLower()}.setLexicalInfo(__lexInfo);
+                    __vmfTarget.setLexicalInfo(__lexInfo);
                 }
-                Object __val = ${rcls.nameWithLower()}.get${p.nameWithUpper()}();
+                Object __val = __vmfTarget.get${p.nameWithUpper()}();
                 __lexInfo.getOriginalLexemes().add(OriginalLexeme.newBuilder().
                         withPropertyName("${p.nameWithLower()}").
                         withIndex(-1).
@@ -844,7 +843,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
 #end## if rule type
 #end## foreach property in rule class
 
-        return ${rcls.nameWithLower()};
+        return __vmfTarget;
     }
 #else## if rcls has no child classes
     private ${rcls.nameWithUpper()} convert(${rcls.nameWithUpper()}Context ctx) {
@@ -872,7 +871,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         return null;
     }
 
-    private ${rcls.nameWithUpper()} convert(${rcls.nameWithUpper()}Context ctx, ${rcls.nameWithUpper()} ${rcls.nameWithLower()}) {
+    private ${rcls.nameWithUpper()} convert(${rcls.nameWithUpper()}Context ctx, ${rcls.nameWithUpper()} __vmfTarget) {
         // ----------------------------------------
         // Delegating to labeled alternatives:
         //
@@ -884,7 +883,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         // -- BEGIN: delegation
 #foreach( $r in $rcls.childClasses )
         if(ctx instanceof ${r.nameWithUpper()}Context) {
-            return convert((${r.nameWithUpper()}Context)ctx, (${r.nameWithUpper()}) ${rcls.nameWithLower()});
+            return convert((${r.nameWithUpper()}Context)ctx, (${r.nameWithUpper()}) __vmfTarget);
         }
 #end## for-each child rule
         // -- END:   delegation
