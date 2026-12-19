@@ -26,6 +26,13 @@ ext {
     buildTime = new java.text.SimpleDateFormat('HH:mm:ss.SSSZ').format(buildTimeAndDate)
 }
 
+// Each standalone build is one directory below the repository's Git metadata.
+def repository = rootDir.parentFile
+def buildRevision = new File(repository, '.git').exists() ? providers.exec {
+    workingDir repository
+    commandLine 'git', 'rev-parse', 'HEAD'
+}.standardOutput.asText.get().trim() : versioning.info.commit
+
 jar {
     manifest {
         attributes(
@@ -33,7 +40,7 @@ jar {
                 'Created-By': System.properties['java.version'] + " (" + System.properties['java.vendor'] + " " + System.properties['java.vm.version'] + ")",
                 'Build-Date': project.buildDate,
                 'Build-Time': project.buildTime,
-                'Build-Revision': versioning.info.commit,
+                'Build-Revision': buildRevision,
                 'Specification-Title': project.name,
                 'Specification-Version': project.version,
                 'Implementation-Title': project.name,
