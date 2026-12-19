@@ -4,10 +4,15 @@
  */
 package eu.mihosoft.vmftext.tests.arraylang;
 
+import eu.mihosoft.vmf.runtime.core.VObject;
+import eu.mihosoft.vmf.runtime.core.internal.VObjectInternal;
 import eu.mihosoft.vmftext.tests.arraylang.parser.ArrayLangModelParser;
 import eu.mihosoft.vmftext.tests.arraylang.unparser.ArrayLangModelUnparser;
 import org.junit.Assert;
 import org.junit.Test;
+
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Lexical preservation for ArrayLang list mutations: in-place set, structural
@@ -18,6 +23,74 @@ public class ArrayLangListEditLexicalPreservationTest {
 
     private final ArrayLangModelParser parser = new ArrayLangModelParser();
     private final ArrayLangModelUnparser unparser = new ArrayLangModelUnparser();
+
+    @Test
+    public void undoRedoInsertionRestoresExactSource() {
+        assertHistory(values -> values.add(1, 7.0), "(1, 7.0 ,  2.00,\n 3 )");
+    }
+
+    @Test
+    public void undoRedoRemovalRestoresExactSource() {
+        assertHistory(values -> values.remove(1), "(1,\n 3 )");
+    }
+
+    @Test
+    public void undoRedoReplacementRestoresExactSource() {
+        assertHistory(values -> values.set(1, 8.0), "(1 ,  8.0,\n 3 )");
+    }
+
+    private void assertHistory(Consumer<List<Double>> edit, String edited) {
+        String source = "(1 ,  2.00,\n 3 )";
+        var model = parser.parse(source);
+        var info = model.getRoot().getLexicalInfo();
+        var originalTrivia = List.copyOf(info.getTriviaPieces());
+        var originalLexemes = List.copyOf(info.getOriginalLexemes());
+        var changes = model.vmf().changes();
+        changes.start();
+        try {
+            changes.startTransaction();
+            edit.accept(model.getRoot().getValues());
+            changes.publishTransaction();
+        } finally {
+            changes.stop();
+        }
+        Assert.assertEquals(1, changes.transactions().size());
+        var tx = changes.transactions().get(0);
+        var editedTrivia = List.copyOf(info.getTriviaPieces());
+        var editedLexemes = List.copyOf(info.getOriginalLexemes());
+        for (int cycle = 0; cycle < 3; cycle++) {
+            if (cycle > 0) tx.changes().forEach(change -> change.apply(change.object()));
+            assertState(model, edited, editedTrivia, editedLexemes);
+            Assert.assertTrue(tx.isUndoable());
+            tx.undo();
+            assertState(model, source, originalTrivia, originalLexemes);
+        }
+
+        // The listener must still maintain lexical information outside history replay.
+        edit.accept(model.getRoot().getValues());
+        Assert.assertEquals(edited, unparser.unparse(model));
+    }
+
+    private void assertState(ArrayLangModel model, String source,
+                             List<TriviaPiece> trivia, List<OriginalLexeme> lexemes) {
+        Assert.assertEquals(parser.parse(source), model);
+        Assert.assertEquals(source, unparser.unparse(model));
+        var root = model.getRoot();
+        var info = root.getLexicalInfo();
+        Assert.assertSame(model, ((VObjectInternal) root)._vmf_getContainer());
+        Assert.assertSame(root, ((VObjectInternal) info)._vmf_getContainer());
+        assertContained(info, trivia, info.getTriviaPieces());
+        assertContained(info, lexemes, info.getOriginalLexemes());
+    }
+
+    private static void assertContained(LexicalInfo owner, List<? extends VObject> expected,
+                                        List<? extends VObject> actual) {
+        Assert.assertEquals(expected.size(), actual.size());
+        for (int i = 0; i < expected.size(); i++) {
+            Assert.assertSame(expected.get(i), actual.get(i));
+            Assert.assertSame(owner, ((VObjectInternal) actual.get(i))._vmf_getContainer());
+        }
+    }
 
     @Test
     public void listSetPreservesSiblingWhitespace() {

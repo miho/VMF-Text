@@ -15,6 +15,11 @@ wrapper {
 repositories {
     mavenCentral()
     mavenLocal()
+    maven {
+        url = uri('https://central.sonatype.com/repository/maven-snapshots/')
+        mavenContent { snapshotsOnly() }
+        content { includeGroup('eu.mihosoft.vmf') }
+    }
 }
 
 apply plugin: 'groovy'

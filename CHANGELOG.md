@@ -6,11 +6,16 @@ All notable changes to VMF-Text are documented here.
 
 ### Changed
 
-- Upgraded the VMF Gradle plugin, generator and runtime to `0.5.0`.
-  The VMF-Text Gradle plugin now defaults to `vmf-runtime:0.5.0`.
+- The VMF Gradle plugin, generator and default runtime now use `0.6.1-SNAPSHOT`
+  for native history support. Regenerate existing parsers and models and align
+  any explicit `vmfVersion` override with the generator.
 
 ### Fixed
 
+- Undo and redo of parsed list edits preserve spacing, comments and original
+  number spellings (#83). Generated listeners let VMF replay the recorded
+  lexical edits once. Undoing removals also requires the containment fix in
+  [VMF #158](https://github.com/miho/VMF/issues/158).
 - Optional list labels such as `typeArgs+=typeArguments?` now retain their
   positions across repeated blocks (#80). The Java 8 grammar preserves
   `java.util.List<T>`, `new java.util.ArrayList<>()` and methods whose only

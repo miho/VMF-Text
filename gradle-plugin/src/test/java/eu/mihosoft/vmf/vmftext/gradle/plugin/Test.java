@@ -56,11 +56,12 @@ public class Test {
         assertEquals(new VMFTextPluginExtension().getAntlrVersion(), versionOf(project, "org.antlr", "antlr4-runtime"));
     }
 
-    /** The stable default resolves without adding a snapshot repository to consumer builds. */
+    /** A stable runtime resolves without adding a snapshot repository to consumer builds. */
     @org.junit.Test
     public void stableRuntimeDoesNotAddSnapshotRepository() {
         Project project = ProjectBuilder.builder().build();
         project.getPlugins().apply("eu.mihosoft.vmftext");
+        project.getExtensions().getByType(VMFTextPluginExtension.class).setVmfVersion("0.6.0");
         ((ProjectInternal) project).evaluate();
 
         assertFalse(hasCentralSnapshotRepository(project));

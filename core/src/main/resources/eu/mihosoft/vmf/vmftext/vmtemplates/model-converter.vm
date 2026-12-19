@@ -323,7 +323,9 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         final boolean[] mutatingTrivia = new boolean[]{false};
         element.vmf().changes().addListener((evt)->{
 
-            if(mutatingTrivia[0]) {
+            // Native history replays the lexical edits alongside the semantic edit.
+            // Splicing or invalidating again would corrupt the restored source (#83).
+            if(mutatingTrivia[0] || evt.isReplay()) {
                 return;
             }
 

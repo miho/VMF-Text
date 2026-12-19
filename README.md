@@ -355,6 +355,13 @@ models, while source-preserving workflows can serialize or inspect the lexical
 information explicitly. For semantic-only JSON/schema workflows, omit `LexicalInfo`
 from the schema or use source bundles for source-preserving persistence.
 
+For native undo and redo, record the edit on the parsed model so the transaction
+includes both semantic changes and lexical metadata. Call `tx.undo()` to restore
+the original source. Redo with
+`tx.changes().forEach(change -> change.apply(change.object()))` in recorded
+order. Generated listeners recognize replay and leave the recorded lexical
+edits to VMF. Regenerate older parsers to get this behavior.
+
 Programmatically created models (no parse-time lexical info) consult a pluggable
 `ProgrammaticSeparatorPolicy` inside the default formatter. The built-in
 `ConservativeSeparatorPolicy` reproduces today's single-space fallback, and
@@ -413,8 +420,11 @@ across subtypes, and containment without a declared opposite.
 - Internet connection (dependencies are downloaded automatically)
 - IDE: [Gradle](http://www.gradle.org/) Plugin (not necessary for command line usage)
 
-The build resolves VMF `0.5.0` from Maven Central. The VMF-Text Gradle plugin
-uses the same version for the generated model's runtime by default.
+This development build uses VMF `0.6.1-SNAPSHOT` for `Change.isReplay()`
+and the [containment undo fix](https://github.com/miho/VMF/issues/158).
+For an unpublished snapshot, run `./gradlew publishToMavenLocal` in the
+matching VMF checkout first. The VMF-Text Gradle plugin uses the same runtime
+version by default.
 
 ### IDE
 

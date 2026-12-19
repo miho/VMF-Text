@@ -14,8 +14,13 @@ What it demonstrates:
 
 ## Run it
 
-Requires JDK 21 and VMF-Text **0.2.1+** from Maven Central (or publish this
-repo locally first):
+Requires JDK 21. The example uses the VMF-Text version in
+`config/common.properties`. It checks Maven Local first, then the public
+repositories, including Central's snapshot repository.
+
+To try a published snapshot, run `./gradlew --refresh-dependencies run` from
+this directory. To try unpublished changes, build from the repository root
+first.
 
 ```
 cd core && sh ./gradlew publishToMavenLocal --no-daemon

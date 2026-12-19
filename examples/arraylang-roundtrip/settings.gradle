@@ -12,6 +12,14 @@ pluginManagement {
         mavenLocal()
         mavenCentral()
         gradlePluginPortal()
+        maven {
+            url = uri('https://central.sonatype.com/repository/maven-snapshots/')
+            mavenContent { snapshotsOnly() }
+            content {
+                includeModule('eu.mihosoft.vmftext', 'eu.mihosoft.vmftext.gradle.plugin')
+                includeGroup('eu.mihosoft.vmf')
+            }
+        }
     }
 }
 

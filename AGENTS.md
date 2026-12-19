@@ -22,7 +22,8 @@ uses `--no-daemon`. If you hit `Permission denied`, invoke it as `sh ./gradlew`.
 ### Upstream dependency: VMF
 `core` depends on the sibling VMF project (`eu.mihosoft.vmf:vmf`,
 `:vmf-runtime`, and the `eu.mihosoft.vmf` Gradle plugin =
-`:vmf-gradle-plugin`). The build resolves VMF `0.5.0` from Maven Central.
+`:vmf-gradle-plugin`). The development build uses VMF `0.6.1-SNAPSHOT`
+for `Change.isReplay()` and the containment undo fix (miho/VMF#158).
 When upgrading VMF, update the pins in `core/build.gradle` and the default
 runtime in `VMFTextPlugin.groovy` together. Containment generation relies on
 the VMF fixes for identity-preserving edits and base-type opposites
@@ -47,7 +48,7 @@ If a build fails with "Cannot find a Java installation ... matching
 
 ### CI
 `.github/workflows/ci.yml` runs on every push and pull request: it builds the
-full chain above against the released VMF from Maven Central and runs the
+full chain above against the pinned VMF version and runs the
 complete test suite. Keep it green — there is no other automated gate.
 
 ### Non-obvious gotchas

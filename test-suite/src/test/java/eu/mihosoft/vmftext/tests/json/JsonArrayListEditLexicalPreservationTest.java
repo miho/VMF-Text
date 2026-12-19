@@ -34,6 +34,33 @@ public class JsonArrayListEditLexicalPreservationTest {
     }
 
     @Test
+    public void historyRestoresNumberSpellingAndRemovedChildTogether() {
+        String source = "[1.00 ,  2.0,\n 3.0]";
+        var model = parser.parse(source);
+        var array = onlyArray(model);
+        var middle = array.getValues().get(1);
+        var changes = model.vmf().changes();
+        changes.start();
+        try {
+            ((NumberValue) array.getValues().get(0)).setValue(9.0);
+            array.getValues().remove(1);
+        } finally {
+            changes.stop();
+        }
+        var tx = changes.transactions().get(0);
+        for (int cycle = 0; cycle < 2; cycle++) {
+            if (cycle > 0) tx.changes().forEach(change -> change.apply(change.object()));
+            Assert.assertNull(middle.getParent());
+            Assert.assertEquals("[9.0,\n 3.0]", unparser.unparse(model));
+            Assert.assertTrue(tx.isUndoable());
+            tx.undo();
+            Assert.assertSame(middle, array.getValues().get(1));
+            Assert.assertSame(array, middle.getParent());
+            Assert.assertEquals(source, unparser.unparse(model));
+        }
+    }
+
+    @Test
     public void removeMiddleKeepsNeighborCommaTrivia() {
         String source = "[1.0 ,  2.0,\n 3.0]";
         JSONModel model = parser.parse(source);
