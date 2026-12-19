@@ -140,11 +140,18 @@ Root(rule=compilationUnit)
 */
 ```
 
-Parsing is strict by default: `parse(...)` throws
-`<Grammar>ModelParser.SyntaxErrorException` (with one `line:column message` per
-error in `getErrors()`) instead of returning a model built from ANTLR's
-error-recovered tree. Call `setFailOnSyntaxError(false)` on the parser to get
-that model anyway.
+Use `parse(...)` for a whole document. Even if the start rule omits `EOF`,
+the parser reports the first extra token and preserves final whitespace and
+comments on valid input. Source-bundle restoration always checks the entire
+document. To read a prefix, call a generated rule method such as
+`parseJson(...)`. A fragment consumes exactly what its grammar rule matches,
+including `EOF` if the rule requires it.
+
+Document and rule methods both throw `<Grammar>ModelParser.SyntaxErrorException`
+on syntax errors by default. Its `getErrors()` lists messages with line and column.
+Call `setFailOnSyntaxError(false)` for best-effort recovery. Listeners still
+receive errors and the recovered model can be incomplete. Passing an existing
+ANTLR context directly to the converter bypasses input parsing.
 
 Now just add the labeled [ANTLR4](https://github.com/antlr/antlr4) grammar file to the VMF-Text source folder, e.g.: 
 

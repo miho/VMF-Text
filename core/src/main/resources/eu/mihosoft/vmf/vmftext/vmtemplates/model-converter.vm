@@ -122,22 +122,43 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         this.failOnSyntaxError = failOnSyntaxError;
     }
 
-    private SyntaxErrorCollector installSyntaxErrorCollector(org.antlr.v4.runtime.Lexer lexer,
-                                                             org.antlr.v4.runtime.Parser parser) {
-        if(!failOnSyntaxError) {
-            return null;
+    /** Shared lexer and error policy for document and fragment entry points. */
+    private final class ParseInput {
+        final ${model.parserClassName} parser;
+        final SyntaxErrorCollector collector = new SyntaxErrorCollector();
+
+        ParseInput(InputStream codeStream) throws IOException {
+            ${model.lexerClassName} lexer = new ${model.lexerClassName}(CharStreams.fromStream(codeStream));
+            parser = new ${model.parserClassName}(new CommonTokenStream(lexer));
+            if(errorHandler != null) {
+                parser.setErrorHandler(errorHandler);
+            }
+            if(isConsoleOutputDisabled()) {
+                lexer.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
+                parser.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
+            }
+            for(ANTLRErrorListener listener : errorListeners) {
+                lexer.addErrorListener(listener);
+                parser.addErrorListener(listener);
+            }
+            if(failOnSyntaxError) {
+                lexer.addErrorListener(collector);
+                parser.addErrorListener(collector);
+            }
         }
-        SyntaxErrorCollector collector = new SyntaxErrorCollector();
-        lexer.addErrorListener(collector);
-        parser.addErrorListener(collector);
-        return collector;
+
+        void checkSyntax(boolean document) {
+            Token next = parser.getCurrentToken();
+            if(document && next.getType() != Token.EOF) {
+                parser.notifyErrorListeners(next, "unexpected trailing input '" + next.getText()
+                        + "' expecting EOF", null);
+            }
+            if(!collector.errors.isEmpty()) {
+                throw new SyntaxErrorException(collector.errors);
+            }
+        }
     }
 
-    private void failOnSyntaxErrors(SyntaxErrorCollector collector) {
-        if(collector != null && !collector.errors.isEmpty()) {
-            throw new SyntaxErrorException(collector.errors);
-        }
-    }
     private boolean consoleOutputDisabled;
 
     public void setConsoleOutputDisabled(boolean state) {
@@ -265,41 +286,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
 
     public ${Util.firstToUpper($model.grammarName)}Model parse(InputStream codeStream) throws IOException {
 
-        CharStream input = CharStreams.fromStream(codeStream);
-
-        ${model.lexerClassName} lexer = new ${model.lexerClassName}(input);
-
-        for(ANTLRErrorListener l : errorListeners) {
-            lexer.addErrorListener(l);
-        }
-
-        if(isConsoleOutputDisabled()) {
-            lexer.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-        }
-
-        CommonTokenStream tokens = new CommonTokenStream(lexer);
-        ${model.parserClassName} parser = new ${model.parserClassName}(tokens);
-
-        if(errorHandler!=null) {
-            parser.setErrorHandler(errorHandler);
-        }
-
-        for(ANTLRErrorListener l : errorListeners) {
-            parser.addErrorListener(l);
-        }
-
-        if(isConsoleOutputDisabled()) {
-            parser.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-        }
-
-        SyntaxErrorCollector syntaxErrors = installSyntaxErrorCollector(lexer, parser);
-
-        ${model.rootClass().nameWithUpper()}Context rootCtx = parser.${model.rootClass().name}();
-        failOnSyntaxErrors(syntaxErrors);
-        ${Util.firstToUpper($model.grammarName)}Model result = parse(rootCtx);
-        addHiddenTextToModel(result.getRoot(), parser, tokens, rootCtx);
-
-        return result;
+        return parse(${Util.firstToUpper($model.grammarName)}Model.newInstance(), codeStream);
     }
 
     /**
@@ -307,24 +294,22 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
      */
     private void addHiddenTextToModel(
         CodeElement element,
-        ${model.parserClassName} parser, TokenStream tokens,
-        ParserRuleContext ctx) {
+        ParseInput input, ParserRuleContext ctx, boolean document) {
 
         // collect ignored pieces of text for lexical preservation
         IgnoredPiecesOfTextListener ignoredPiecesOfTextListener =
-          new IgnoredPiecesOfTextListener(tokens);
+          new IgnoredPiecesOfTextListener(input.parser.getTokenStream());
 
         ParseTreeWalker walker = new ParseTreeWalker();
         walker.walk(ignoredPiecesOfTextListener,ctx);
 
-        // We need an additional string in case that EOF isn't present in the grammar.
-        //
-        // REASON:
-        // - to prevent 'index out of bounds' exceptions
-        // - in case the grammar doesn't end with EOF in which case we won't be able
-        //   to parse the WS/hidden chars from the end of the rule to the end of the file.
-        ignoredPiecesOfTextListener.getIgnoredPiecesOfText(ctx).add("");
-        
+        // A matched EOF already owns its trivia, even when it belongs to a nested rule.
+        // Otherwise use the root padding slot for the gap after the last visible token.
+        Token next = input.parser.getCurrentToken();
+        String suffix = document && next.getType() == Token.EOF && !input.parser.isMatchedEOF()
+                ? ignoredPiecesOfTextListener.gapBefore(next) : "";
+        ignoredPiecesOfTextListener.getIgnoredPiecesOfText(ctx).add(suffix);
+
         java.util.List<CodeElement> codeElement =
                 element.vmf().content().stream(CodeElement.class).
                         collect(Collectors.toList());
@@ -462,40 +447,11 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
     
     
     public ${Util.firstToUpper($model.grammarName)}Model parse(${Util.firstToUpper($model.grammarName)}Model model, InputStream codeStream) throws IOException{
-        CharStream input = CharStreams.fromStream(codeStream);
-
-        ${model.lexerClassName} lexer = new ${model.lexerClassName}(input);
-
-        for(ANTLRErrorListener l : errorListeners) {
-            lexer.addErrorListener(l);
-        }
-
-        if(isConsoleOutputDisabled()) {
-            lexer.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-        }
-
-        CommonTokenStream tokens = new CommonTokenStream(lexer);
-        ${model.parserClassName} parser = new ${model.parserClassName}(tokens);
-
-        if(errorHandler!=null) {
-            parser.setErrorHandler(errorHandler);
-        }
-
-        for(ANTLRErrorListener l : errorListeners) {
-            parser.addErrorListener(l);
-        }
-
-        if(isConsoleOutputDisabled()) {
-            parser.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-        }
-
-        SyntaxErrorCollector syntaxErrors = installSyntaxErrorCollector(lexer, parser);
-
-        ${model.rootClass().nameWithUpper()}Context rootCtx = parser.${model.rootClass().name}();
-        failOnSyntaxErrors(syntaxErrors);
+        ParseInput input = new ParseInput(codeStream);
+        ${model.rootClass().nameWithUpper()}Context rootCtx = input.parser.${model.rootClass().name}();
+        input.checkSyntax(true);
         ${Util.firstToUpper($model.grammarName)}Model result = parse(model, rootCtx);
-        addHiddenTextToModel(result.getRoot(), parser, tokens, rootCtx);
-
+        addHiddenTextToModel(result.getRoot(), input, rootCtx, true);
         return result;
     }
 
@@ -508,7 +464,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
   public ${Util.firstToUpper($model.grammarName)}Model parse(${Util.firstToUpper($model.grammarName)}Model model, String code) {
       try(InputStream codeStream = new ByteArrayInputStream(code.getBytes(StandardCharsets.UTF_8.name()))) {
           return parse(model, codeStream);
-      } catch(Exception ex) {
+      } catch(IOException ex) {
           throw new RuntimeException(ex);
       }
   }
@@ -540,54 +496,12 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
 #else
 
     public ${rcls.nameWithUpper()} parse${rcls.nameWithUpper()}(InputStream codeStream) throws IOException {
-      CharStream input = CharStreams.fromStream(codeStream);
-
-      ${model.lexerClassName} lexer = new ${model.lexerClassName}(input);
-
-      for(ANTLRErrorListener l : errorListeners) {
-          lexer.addErrorListener(l);
-      }
-
-      if(isConsoleOutputDisabled()) {
-          lexer.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-      }
-
-      CommonTokenStream tokens = new CommonTokenStream(lexer);
-      ${model.parserClassName} parser = new ${model.parserClassName}(tokens);
-
-      if(errorHandler!=null) {
-          parser.setErrorHandler(errorHandler);
-      }
-
-      for(ANTLRErrorListener l : errorListeners) {
-          parser.addErrorListener(l);
-      }
-
-      if(isConsoleOutputDisabled()) {
-          parser.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-      }
-
-#if(!${rcls.getChildClasses().isEmpty()})## if rcls has child classes    
-      // we use a delegating convert
-      ${rcls.nameWithUpper()}Context rootCtx = parser.${rcls.nameWithLower()}();
+      ParseInput input = new ParseInput(codeStream);
+      ${rcls.nameWithUpper()}Context rootCtx = input.parser.${rcls.nameWithLower()}();
+      input.checkSyntax(false);
       ${rcls.nameWithUpper()} result = convert(rootCtx);
-      addHiddenTextToModel(result, parser, tokens, rootCtx);
+      addHiddenTextToModel(result, input, rootCtx, false);
       return result;
-#elseif(!${rcls.getSuperClass()})## if rcls has super-class 
-      // we use a non-delegating convert ${rcls.getSuperClass().nameWithLower()}
-      return convert(parser.${rcls.nameWithLower()}());
-      ${rcls.nameWithUpper()}Context rootCtx = parser.${rcls.nameWithLower()}();
-      ${rcls.nameWithUpper()} result = convert(rootCtx);
-      addHiddenTextToModel(result, parser, tokens, rootCtx);
-      return result;
-#else
-      // we use a delegating convert (we are the labeled alt)
-
-      ${rcls.getSuperClass().nameWithUpper()}Context rootCtx = parser.${rcls.getSuperClass().nameWithLower()}();
-      ${rcls.nameWithUpper()} result = (${rcls.nameWithUpper()}) convert(rootCtx);
-      addHiddenTextToModel(result, parser, tokens, rootCtx);
-      return result;
-#end##  if rcls has child classes    
     }
 
     public ${rcls.nameWithUpper()} parse${rcls.nameWithUpper()}(File code) throws IOException {
@@ -599,7 +513,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
     public ${rcls.nameWithUpper()} parse${rcls.nameWithUpper()}(String code) {
       try(InputStream codeStream = new ByteArrayInputStream(code.getBytes(StandardCharsets.UTF_8.name()))) {
           return parse${rcls.nameWithUpper()}(codeStream);
-      } catch(Exception ex) {
+      } catch(IOException ex) {
           throw new RuntimeException(ex);
       }
     }   
@@ -607,75 +521,23 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
 #end## if rcls has no classes (we are no rule with labeled rule alts)
     
     public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, InputStream codeStream) throws IOException {
-      CharStream input = CharStreams.fromStream(codeStream);
-
-      ${model.lexerClassName} lexer = new ${model.lexerClassName}(input);
-
-      for(ANTLRErrorListener l : errorListeners) {
-          lexer.addErrorListener(l);
-      }
-
-      if(isConsoleOutputDisabled()) {
-          lexer.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-      }
-
-      CommonTokenStream tokens = new CommonTokenStream(lexer);
-      ${model.parserClassName} parser = new ${model.parserClassName}(tokens);
-
-      if(errorHandler!=null) {
-          parser.setErrorHandler(errorHandler);
-      }
-
-      for(ANTLRErrorListener l : errorListeners) {
-          parser.addErrorListener(l);
-      }
-
-      if(isConsoleOutputDisabled()) {
-          parser.removeErrorListener(org.antlr.v4.runtime.ConsoleErrorListener.INSTANCE);
-      }
-
-#if(!${rcls.getChildClasses().isEmpty()})## if rcls has child classes
-
-      ParserRuleContext parsedCtx = parser.${rcls.nameWithLower()}();
-
-      // check whether parser result matches expected rule type
-      if(!(parsedCtx instanceof ${rcls.nameWithUpper()}Context)) {
-          throw new ClassCastException("Parser found a '"+parsedCtx.getClass().getSimpleName()+"' instead of the requested '${rcls.nameWithUpper()}Context'.");
-      }
-
-      // we use a delegating convert
-      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, __vmfTarget);
-      addHiddenTextToModel(result, parser, tokens, parsedCtx);
-      return result;
-
-#elseif(!${rcls.getSuperClass()})## if rcls has super-class 
-
-      ParserRuleContext parsedCtx = parser.${rcls.nameWithLower()}();
-
-      // check whether parser result matches expected rule type
-      if(!(parsedCtx instanceof ${rcls.nameWithUpper()}Context)) {
-          throw new ClassCastException("Parser found a '"+parsedCtx.getClass().getSimpleName()+"' instead of the requested '${rcls.nameWithUpper()}Context'.");
-      }
-
-      // we use a non-delegating convert
-      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, __vmfTarget);
-      addHiddenTextToModel(result, parser, tokens, parsedCtx);
-      return result;
+      ParseInput input = new ParseInput(codeStream);
+#if(${rcls.getSuperClass()})
+      ParserRuleContext parsedCtx = input.parser.${rcls.getSuperClass().nameWithLower()}();
 #else
-
-      ParserRuleContext parsedCtx = parser.${rcls.getSuperClass().nameWithLower()}();
-
-      // check whether parser result matches expected rule type
+      ParserRuleContext parsedCtx = input.parser.${rcls.nameWithLower()}();
+#end
+      input.checkSyntax(false);
       if(!(parsedCtx instanceof ${rcls.nameWithUpper()}Context)) {
           throw new ClassCastException("Parser found a '"+parsedCtx.getClass().getSimpleName()+"' instead of the requested '${rcls.nameWithUpper()}Context'.");
       }
-
-      // we use a delegating convert (we are the labeled alt)
+#if(${rcls.getSuperClass()})
       ${rcls.nameWithUpper()} result = (${rcls.nameWithUpper()}) convert((${rcls.getSuperClass().nameWithUpper()}Context)parsedCtx, __vmfTarget);
-
-      addHiddenTextToModel(result, parser, tokens, parsedCtx);
+#else
+      ${rcls.nameWithUpper()} result = convert((${rcls.nameWithUpper()}Context)parsedCtx, __vmfTarget);
+#end
+      addHiddenTextToModel(result, input, parsedCtx, false);
       return result;
-#end##  if rcls has child classes    
   }
 
   public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, File code) throws IOException{
@@ -687,7 +549,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
   public ${rcls.nameWithUpper()} parse(${rcls.nameWithUpper()} __vmfTarget, String code) {
       try(InputStream codeStream = new ByteArrayInputStream(code.getBytes(StandardCharsets.UTF_8.name()))) {
           return parse(__vmfTarget, codeStream);
-      } catch(Exception ex) {
+      } catch(IOException ex) {
           throw new RuntimeException(ex);
       }
   }
@@ -1004,17 +866,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
             Integer prevIndexObj = prevTokenIndexPerCtx.get(currentCtx);
             int prevIndex = prevIndexObj==null ? currentCtx.start.getTokenIndex()-1 : prevIndexObj;
 
-            String piece = textBetween(prevIndex, current);
-            if (piece == null) {
-                // fallback: the hidden-channel tokens in between
-                piece = "";
-                if (currentIndex - 1 >= prevIndex + 1) {
-                    org.antlr.v4.runtime.Token startTok = ((org.antlr.v4.runtime.TokenStream)stream).get(prevIndex + 1);
-                    org.antlr.v4.runtime.Token stopTok  = ((org.antlr.v4.runtime.TokenStream)stream).get(currentIndex - 1);
-                    piece = stream.getText(startTok, stopTok);
-                }
-            }
-
+            String piece = gap(prevIndex, current);
             getIgnoredPiecesOfText(currentCtx).add(piece);
 
             if(debugOutputEnabled)
@@ -1024,6 +876,20 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
                 // a token conjured by error recovery (index -1) is not in the stream
                 prevTokenIndexPerCtx.put(currentCtx, currentIndex);
             }
+        }
+
+        private String gapBefore(Token current) {
+            return gap(previousDefaultTokenIndexBefore(current.getTokenIndex()), current);
+        }
+
+        private String gap(int prevIndex, Token current) {
+            String piece = textBetween(prevIndex, current);
+            if(piece != null) {
+                return piece;
+            }
+            // For synthetic tokens fall back to the hidden tokens in the stream.
+            int end = current.getTokenIndex() - 1;
+            return end <= prevIndex ? "" : stream.getText(stream.get(prevIndex + 1), stream.get(end));
         }
 
         /**

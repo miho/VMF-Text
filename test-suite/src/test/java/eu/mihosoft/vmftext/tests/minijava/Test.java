@@ -34,18 +34,13 @@ import eu.mihosoft.vmftext.tests.minijava.unparser.Formatter;
 import eu.mihosoft.vmftext.tests.minijava.unparser.IdentifierExpressionUnparser;
 import eu.mihosoft.vmftext.tests.minijava.unparser.MiniJavaModelUnparser;
 import groovy.lang.GroovyShell;
-import org.antlr.v4.runtime.ANTLRErrorListener;
-import org.antlr.v4.runtime.Parser;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
-import org.antlr.v4.runtime.atn.ATNConfigSet;
-import org.antlr.v4.runtime.dfa.DFA;
 import org.junit.Assert;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.BitSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -344,35 +339,24 @@ public class Test {
 
         Assert.assertTrue("Trying to parse a print-statement and specifying variable-assignment code should throw an exception.", didThrow[0]);
 
-        didThrow[0] = false;
         final boolean[] didError = {false};
-        try {
-            parser.getErrorListeners().add(new ANTLRErrorListener() {
-                @Override
-                public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol, int line, int charPositionInLine, String msg, RecognitionException e) {
-                    didError[0] = true;
-                }
+        parser.setConsoleOutputDisabled(true);
+        parser.getErrorListeners().add(new org.antlr.v4.runtime.BaseErrorListener() {
+            @Override
+            public void syntaxError(Recognizer<?, ?> recognizer, Object offendingSymbol, int line,
+                                    int charPositionInLine, String msg, RecognitionException e) {
+                didError[0] = true;
+            }
+        });
 
-                @Override
-                public void reportAmbiguity(Parser recognizer, DFA dfa, int startIndex, int stopIndex, boolean exact, BitSet ambigAlts, ATNConfigSet configs) {
-                }
+        Assert.assertThrows(MiniJavaModelParser.SyntaxErrorException.class,
+                () -> parser.parseClassDeclaration("a = 2;"));
+        Assert.assertTrue("Strict fragment parsing must notify listeners", didError[0]);
 
-                @Override
-                public void reportAttemptingFullContext(Parser recognizer, DFA dfa, int startIndex, int stopIndex, BitSet conflictingAlts, ATNConfigSet configs) {
-                }
-
-                @Override
-                public void reportContextSensitivity(Parser recognizer, DFA dfa, int startIndex, int stopIndex, int prediction, ATNConfigSet configs) {
-                }
-            });
-            ClassDeclaration cDecl = parser.parseClassDeclaration("a = 2;");
-            System.out.println("cDecl: " + cDecl);
-        } catch (Exception ex) {
-            didThrow[0] = true;
-        }
-
-        Assert.assertTrue("Trying to parse a class-decl. Should cause the error listeners to trigger.", didError[0]);
-        Assert.assertTrue("Trying to parse a class-decl. Should not throw an exception but cause the error listeners to trigger since class-decl ia not a rule with labeled alts", !didThrow[0]);
+        didError[0] = false;
+        parser.setFailOnSyntaxError(false);
+        Assert.assertNotNull(parser.parseClassDeclaration("a = 2;"));
+        Assert.assertTrue("Recovery must still notify listeners", didError[0]);
 
     }
 
