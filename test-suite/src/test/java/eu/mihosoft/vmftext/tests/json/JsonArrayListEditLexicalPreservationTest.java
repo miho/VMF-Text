@@ -6,6 +6,7 @@ package eu.mihosoft.vmftext.tests.json;
 
 import eu.mihosoft.vmftext.tests.json.parser.JSONModelParser;
 import eu.mihosoft.vmftext.tests.json.unparser.JSONModelUnparser;
+import eu.mihosoft.vmf.runtime.core.UndoHistory;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -39,24 +40,22 @@ public class JsonArrayListEditLexicalPreservationTest {
         var model = parser.parse(source);
         var array = onlyArray(model);
         var middle = array.getValues().get(1);
-        var changes = model.vmf().changes();
-        changes.start();
-        try {
-            ((NumberValue) array.getValues().get(0)).setValue(9.0);
-            array.getValues().remove(1);
-        } finally {
-            changes.stop();
-        }
-        var tx = changes.transactions().get(0);
-        for (int cycle = 0; cycle < 2; cycle++) {
-            if (cycle > 0) tx.changes().forEach(change -> change.apply(change.object()));
-            Assert.assertNull(middle.getParent());
-            Assert.assertEquals("[9.0,\n 3.0]", unparser.unparse(model));
-            Assert.assertTrue(tx.isUndoable());
-            tx.undo();
-            Assert.assertSame(middle, array.getValues().get(1));
-            Assert.assertSame(array, middle.getParent());
-            Assert.assertEquals(source, unparser.unparse(model));
+        try (var history = UndoHistory.open(model, 10)) {
+            model.vmf().edit(() -> {
+                ((NumberValue) array.getValues().get(0)).setValue(9.0);
+                array.getValues().remove(1);
+            });
+            for (int cycle = 0; cycle < 2; cycle++) {
+                if (cycle > 0) Assert.assertEquals(UndoHistory.Result.APPLIED, history.redo());
+                Assert.assertNull(middle.getParent());
+                Assert.assertEquals("[9.0,\n 3.0]", unparser.unparse(model));
+                Assert.assertTrue(history.canUndo());
+                Assert.assertEquals(UndoHistory.Result.APPLIED, history.undo());
+                Assert.assertSame(middle, array.getValues().get(1));
+                Assert.assertSame(array, middle.getParent());
+                Assert.assertEquals(source, unparser.unparse(model));
+                Assert.assertFalse(history.canUndo());
+            }
         }
     }
 
