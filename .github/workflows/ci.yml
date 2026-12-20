@@ -25,21 +25,37 @@ jobs:
       - name: Check out VMF-Text
         uses: actions/checkout@v4
 
-      # VMF-Text pins a JDK 21 toolchain and no build auto-downloads
-      # toolchains, so it must be installed. VMF resolves from Maven Central.
-      - name: Set up JDK 21
+      # The published 0.6.1 snapshot predates UndoHistory and ChangeRecorder.
+      - name: Check out VMF with recording sessions
+        uses: actions/checkout@v4
+        with:
+          repository: miho/VMF
+          ref: 4cbff235ce6f34c2458171c14e37e147d1d6a75e
+          path: .ci/VMF
+          persist-credentials: false
+
+      - name: Set up JDKs for VMF and VMF-Text
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 21
+          java-version: |
+            11
+            17
+            21
 
-      - name: Make toolchain JDK visible to Gradle
+      - name: Make the JDKs visible to Gradle
         run: |
           mkdir -p ~/.gradle
-          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> ~/.gradle/gradle.properties
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_11_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64" >> ~/.gradle/gradle.properties
 
       - name: Set up Gradle (caching + wrapper validation)
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the pinned VMF snapshot for this runner
+        working-directory: .ci/VMF
+        run: |
+          sh ./gradlew publishToMavenLocal --no-daemon
+          sh ./gradlew -p targets/java/jackson publishToMavenLocal --no-daemon
 
       - name: Build, test and publish vmf-text core to Maven local
         working-directory: core
