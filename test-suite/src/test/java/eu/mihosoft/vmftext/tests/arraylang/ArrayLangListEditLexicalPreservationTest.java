@@ -8,6 +8,7 @@ import eu.mihosoft.vmf.runtime.core.VObject;
 import eu.mihosoft.vmf.runtime.core.internal.VObjectInternal;
 import eu.mihosoft.vmftext.tests.arraylang.parser.ArrayLangModelParser;
 import eu.mihosoft.vmftext.tests.arraylang.unparser.ArrayLangModelUnparser;
+import eu.mihosoft.vmf.runtime.core.ChangeRecorder;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -69,21 +70,13 @@ public class ArrayLangListEditLexicalPreservationTest {
         var info = model.getRoot().getLexicalInfo();
         var originalTrivia = List.copyOf(info.getTriviaPieces());
         var originalLexemes = List.copyOf(info.getOriginalLexemes());
-        var changes = model.vmf().changes();
-        changes.start();
-        try {
-            changes.startTransaction();
-            edit.accept(model.getRoot().getValues());
-            changes.publishTransaction();
-        } finally {
-            changes.stop();
-        }
-        Assert.assertEquals(1, changes.transactions().size());
-        var tx = changes.transactions().get(0);
+        var tx = ChangeRecorder.capture(model, () -> edit.accept(model.getRoot().getValues()));
+        Assert.assertFalse(tx.changes().isEmpty());
         var editedTrivia = List.copyOf(info.getTriviaPieces());
         var editedLexemes = List.copyOf(info.getOriginalLexemes());
         for (int cycle = 0; cycle < 3; cycle++) {
-            if (cycle > 0) tx.changes().forEach(change -> change.apply(change.object()));
+            if (cycle == 1) Assert.assertTrue(tx.redo());
+            if (cycle == 2) tx.changes().forEach(change -> change.apply(change.object()));
             assertState(model, edited, editedTrivia, editedLexemes);
             Assert.assertTrue(tx.isUndoable());
             tx.undo();
