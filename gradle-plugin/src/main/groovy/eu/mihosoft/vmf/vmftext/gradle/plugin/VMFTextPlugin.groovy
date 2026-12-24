@@ -172,7 +172,10 @@ public class VMFTextPlugin implements Plugin<Project> {
                 project.repositories.maven {
                     url = project.uri('https://central.sonatype.com/repository/maven-snapshots/')
                     mavenContent { snapshotsOnly() }
-                    content { includeGroup('eu.mihosoft.vmf') }
+                    content {
+                        includeGroup('eu.mihosoft.vmf')
+                        includeModule('eu.mihosoft.vcollections', 'vcollections')
+                    }
                 }
             }
             if (extension.vmfVersion != generatorVmfVersion) {
