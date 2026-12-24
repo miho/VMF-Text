@@ -18,6 +18,7 @@ pluginManagement {
             content {
                 includeModule('eu.mihosoft.vmftext', 'eu.mihosoft.vmftext.gradle.plugin')
                 includeGroup('eu.mihosoft.vmf')
+                includeModule('eu.mihosoft.vcollections', 'vcollections')
             }
         }
     }

@@ -65,10 +65,21 @@ First run 2026-10-20: `0.2.3-SNAPSHOT` (core, plugin, marker) appeared on
 the snapshot repository within a minute and resolved from a consumer whose
 only plugin repositories were the snapshot repository and `mavenCentral()`.
 
-Consumers add the snapshot repository (Gradle: a `maven { url = "…/maven-snapshots/" }`
-entry in `pluginManagement.repositories` and `repositories`, ideally with a
-`content { includeGroup "eu.mihosoft.vmf"; includeGroup "eu.mihosoft.vmftext" }`
-filter) and use the `-SNAPSHOT` version.
+For a snapshot build, add this Maven repository to both
+`pluginManagement.repositories` and the project's `repositories`. The plugin
+classpath and generated models both use VMF's VCollections dependency.
+
+```groovy
+maven {
+    url = uri('https://central.sonatype.com/repository/maven-snapshots/')
+    mavenContent { snapshotsOnly() }
+    content {
+        includeModule('eu.mihosoft.vmftext', 'eu.mihosoft.vmftext.gradle.plugin')
+        includeGroup('eu.mihosoft.vmf')
+        includeModule('eu.mihosoft.vcollections', 'vcollections')
+    }
+}
+```
 
 Fallback if snapshots turn out to count: a static Maven repository on GitHub
 Pages (publish with `publishAllPublicationsToBuildDirRepository`, commit
