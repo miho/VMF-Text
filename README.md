@@ -48,9 +48,9 @@ original lexemes → optional null↔value / occurrenceIndex → JSON lists →
 multi-list `ListShapeHint` → `separatorCount` → Java 8 / Java 24). Highlights:
 
 1. **[`examples/arraylang-roundtrip`](examples/arraylang-roundtrip)** — the
-   tiny `ArrayLang` grammar from this README. Exact round-trip, then
-   `set` / `add` / `remove` while keeping sibling whitespace (needs
-   VMF-Text 0.2.1+ / local publish until Central catches up).
+   tiny `ArrayLang` grammar from this README. It groups `set`, `remove` and
+   `add` in one atomic edit and restores the exact input with a single undo.
+   This example uses the [local development build](#building-vmf-text-core).
 
 2. **[`examples/java8-roundtrip`](examples/java8-roundtrip)** — a small Java 8
    source file with a full Java 8 grammar. Rename a method and replace a
@@ -381,10 +381,10 @@ The typed mirror contains `TriviaPiece` entries (text plus kind), path-keyed
 element identifier. The unparser consumes optional presence by
 `(grammarElementPath, occurrenceIndex)` — see [`docs/UNPARSING.md`](docs/UNPARSING.md).
 
-Freshly parsed models no longer write `vmf-text:` entries into
-`CodeElement.getPayload()`; lexical metadata lives exclusively on `LexicalInfo`.
-`getPayload()` remains on the API for user-defined extensions but is deprecated
-for VMF-Text internals.
+Regenerating removes the deprecated `CodeElement.getPayload()` and `setPayload()`.
+The untyped `Object` property prevented atomic edits on every syntax tree.
+Use `getLexicalInfo()` for source metadata. For application data, declare a
+typed property in the grammar or keep the data outside the model.
 
 The typed metadata is ignored for semantic equality. This allows two models with
 the same language semantics but different source trivia to compare as semantic
@@ -396,7 +396,7 @@ For native undo and redo, record the edit on the parsed model so the transaction
 includes both semantic changes and lexical metadata. Call `tx.undo()` to restore
 the original source. Redo with
 `tx.changes().forEach(change -> change.apply(change.object()))` in recorded
-order. Generated listeners recognize replay and leave the recorded lexical
+order. Generated maintenance rules recognize replay and leave the recorded lexical
 edits to VMF. Regenerate older parsers to get this behavior.
 
 Deep clones and subtrees retain edit support, including after reattachment.
@@ -405,6 +405,57 @@ lexical metadata. Register `VMFJacksonModule.newInstance()` with the mapper
 and deserialize into the generated model type. Jackson is optional. For a
 semantic snapshot without that metadata, use a matching source bundle to
 rebuild it when restoring the model.
+
+### Atomic edits
+
+Use the document root to group changes that must succeed together. In this
+ArrayLang example, removing two values at the same position also removes
+their original spellings and separators. One undo restores the exact source.
+
+```java
+var model = new ArrayLangModelParser().parse("(1 ,  02, 2,\r\n 3 )");
+var printer = new ArrayLangModelUnparser();
+try (var history = eu.mihosoft.vmf.runtime.core.UndoHistory.open(model)) {
+    model.vmf().atomicEdit(() -> {
+        var values = model.getRoot().getValues();
+        values.remove(1);
+        values.remove(1);
+        var result = printer.unparseChecked(model);
+        if (!result.isValid()) {
+            throw new IllegalArgumentException(result.getDiagnostics().get(0).getMessage());
+        }
+        assert result.getText().orElseThrow().equals("(1,\r\n 3 )");
+    });
+    history.undo();
+}
+```
+
+`unparseChecked()` checks the tentative text inside the edit. An invalid
+result gives you diagnostics and lets you correct the model or throw to
+reject the edit. Regenerate the parser and unparser together to use this
+check inside `atomicEdit()`.
+
+An exception escaping the body rolls back both model and lexical changes
+without notifying listeners or adding an undo step. Nested calls on the
+same root join the outer edit. Public listeners run after commit, so a
+listener failure leaves the edit committed. Ordinary `vmf().edit(...)` retains
+partial writes on failure.
+
+VMF checks all declared contained types before entering the body. Untyped
+`Object` properties, constructor delegates and methods without a read-only
+query declaration can make a grammar ineligible. VMF then throws
+`UnsupportedOperationException`. The generated `root()`, `pathToRoot()` and
+`asString()` delegates are queries. Custom delegates keep their declarations.
+
+VMF-Text binds lexical maintenance when a node first receives its lexical
+metadata. Parse, clone or deserialize replacement fragments before entering
+the edit, since VMF requires an idle model to register rules. Plain nodes
+without lexical metadata can be built inside the body. VMF's `maintain()`
+covers scalar values, positional lists and single contained children. Replacing
+a child updates its leading separator before the setter returns. Both `edit()`
+and `atomicEdit()` include that whitespace in the same undo step.
+
+### Programmatic formatting
 
 Programmatically created models (no parse-time lexical info) consult a pluggable
 `ProgrammaticSeparatorPolicy` inside the default formatter. The built-in
@@ -464,11 +515,24 @@ across subtypes, and containment without a declared opposite.
 - Internet connection (dependencies are downloaded automatically)
 - IDE: [Gradle](http://www.gradle.org/) Plugin (not necessary for command line usage)
 
-This development build uses VMF `0.6.1-SNAPSHOT` for `Change.isReplay()`
-and the [containment undo fix](https://github.com/miho/VMF/issues/158).
-For an unpublished snapshot, run `./gradlew publishToMavenLocal` in the
-matching VMF checkout first. The VMF-Text Gradle plugin uses the same runtime
-version by default.
+The development build requires VMF `0.7.0-SNAPSHOT` with maintenance rules
+for single contained children and delegated queries. The earlier published snapshot at `071cbefb` lacks
+these APIs. Install the same VMF revision as CI in Maven local first, with
+JDK 11 and 17 available to Gradle for VMF and JDK 21 for VMF-Text.
+
+```bash
+(
+  set -e
+  git clone https://github.com/miho/VMF.git ../vmf-text-deps/VMF
+  cd ../vmf-text-deps/VMF
+  git checkout --detach ed221faf90e51290616d2e221ee73ea316807c30
+  sh ./gradlew publishToMavenLocal --no-daemon
+  sh ./gradlew -p targets/java/jackson publishToMavenLocal --no-daemon
+)
+```
+
+Regenerate parsers and use the matching `vmf-runtime` in consumers. The
+VMF-Text Gradle plugin defaults to the same snapshot version.
 
 ### IDE
 

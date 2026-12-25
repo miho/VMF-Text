@@ -15,8 +15,10 @@
  */
 package eu.mihosoft.vmftext.tests.rulemaptokenbearing;
 
+import eu.mihosoft.vmf.runtime.core.UndoHistory;
 import eu.mihosoft.vmftext.tests.rulemaptokenbearing.parser.RuleMapTokenBearingModelParser;
 import eu.mihosoft.vmftext.tests.rulemaptokenbearing.unparser.RuleMapTokenBearingModelUnparser;
+import java.util.ArrayList;
 import org.junit.Assert;
 import org.junit.Test;
 
@@ -27,6 +29,39 @@ import org.junit.Test;
  * unparse for byte-exact round-trip.
  */
 public class RuleMapTokenBearingTest {
+
+    @Test
+    public void checkedUnparseInsideAtomicEditLeavesTheMappedChildAttached() {
+        String source = "( 1 ) ; (  2.5\n) ;";
+        String edited = source.replace("1", "3");
+        var model = new RuleMapTokenBearingModelParser().parse(source);
+        var printer = new RuleMapTokenBearingModelUnparser();
+        var program = model.getRoot();
+        var first = (IntLiteral) program.getExpressions().get(0);
+        var shell = first.getRuleMapShellLexicalInfo();
+        var events = new ArrayList<String>();
+        model.vmf().changes().addRecursiveListener(change -> events.add(change.propertyName()));
+        try (var history = UndoHistory.open(model)) {
+            model.vmf().atomicEdit(() ->
+                    Assert.assertEquals(source, printer.unparseChecked(model).getText().orElseThrow()));
+            Assert.assertTrue(events.isEmpty());
+            Assert.assertFalse(history.canUndo());
+
+            model.vmf().atomicEdit(() -> {
+                first.setValue("3");
+                Assert.assertEquals(edited, printer.unparseChecked(model).getText().orElseThrow());
+                Assert.assertSame(program, first.getParent());
+                Assert.assertTrue(events.isEmpty());
+            });
+            Assert.assertFalse(events.contains("parent"));
+            Assert.assertSame(first, program.getExpressions().get(0));
+            Assert.assertSame(shell, first.getRuleMapShellLexicalInfo());
+            Assert.assertEquals(UndoHistory.Result.APPLIED, history.undo());
+            Assert.assertEquals(source, printer.unparse(model));
+            Assert.assertEquals(UndoHistory.Result.APPLIED, history.redo());
+            Assert.assertEquals(edited, printer.unparse(model));
+        }
+    }
 
     /** The flattened model exposes the target type directly (compile-level proof). */
     @Test
@@ -73,7 +108,10 @@ public class RuleMapTokenBearingTest {
         program.getExpressions().add(lit);
 
         RuleMapTokenBearingModelUnparser unparser = new RuleMapTokenBearingModelUnparser();
-        String out = unparser.unparse(RuleMapTokenBearingModel.newBuilder().withRoot(program).build());
+        var model = RuleMapTokenBearingModel.newBuilder().withRoot(program).build();
+        String out = unparser.unparse(model);
+        model.vmf().atomicEdit(() ->
+                Assert.assertEquals(out, unparser.unparseChecked(model).getText().orElseThrow()));
 
         Assert.assertNotNull(out);
         Assert.assertFalse(out.isEmpty());

@@ -23,6 +23,7 @@
  */
 package eu.mihosoft.vmftext.tests;
 
+import eu.mihosoft.vmf.runtime.core.UndoHistory;
 import eu.mihosoft.vmftext.tests.arraylang.Array;
 import eu.mihosoft.vmftext.tests.arraylang.ArrayLangModel;
 import eu.mihosoft.vmftext.tests.arraylang.parser.ArrayLangModelParser;
@@ -36,6 +37,7 @@ import eu.mihosoft.vmftext.tests.json.unparser.JSONModelUnparser;
 import eu.mihosoft.vmftext.tests.matchcorrectalt.parser.MatchCorrectAltTestModelParser;
 import eu.mihosoft.vmftext.tests.matchcorrectalt.unparser.MatchCorrectAltTestModelUnparser;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import org.junit.Test;
 
 import static org.junit.Assert.*;
@@ -43,6 +45,83 @@ import static org.junit.Assert.*;
 public class CheckedUnparseTest {
     private final ArrayLangModelParser parser = new ArrayLangModelParser();
     private final ArrayLangModelUnparser printer = new ArrayLangModelUnparser();
+
+    @Test
+    public void checkedUnparseSeesTentativeEditsWithoutAddingHistory() {
+        String source = "(1.00 , // keep\r\n 2.0, 3.000 )";
+        String edited = source.replace("2.0", "4.0");
+        var model = parser.parse(source);
+        var events = new ArrayList<String>();
+        model.vmf().changes().addRecursiveListener(change -> events.add(change.propertyName()));
+        try (var history = UndoHistory.open(model)) {
+            model.vmf().atomicEdit(() -> assertCheckedText(source, model));
+            assertTrue(events.isEmpty());
+            assertFalse(history.canUndo());
+
+            model.vmf().atomicEdit(() -> {
+                model.getRoot().getValues().set(1, 4.0);
+                model.vmf().atomicEdit(() -> assertCheckedText(edited, model));
+                assertCheckedText(edited, model);
+                assertTrue(events.isEmpty());
+            });
+            assertFalse(events.isEmpty());
+            assertEquals(UndoHistory.Result.APPLIED, history.undo());
+            assertFalse(history.canUndo());
+            assertEquals(source, printer.unparse(model));
+            assertEquals(UndoHistory.Result.APPLIED, history.redo());
+            assertEquals(edited, printer.unparse(model));
+        }
+    }
+
+    private void assertCheckedText(String expected, ArrayLangModel model) {
+        var result = printer.unparseChecked(model);
+        if (!result.isValid()) {
+            fail(result.getDiagnostics().get(0).getMessage());
+        }
+        assertEquals(expected, result.getText().orElseThrow());
+    }
+
+    @Test
+    public void invalidDraftCanBeRepairedAndCheckedAgainBeforeCommit() {
+        var model = parser.parse("(1)");
+        model.vmf().atomicEdit(() -> {
+            var values = model.getRoot().getValues();
+            values.clear();
+            var invalid = printer.unparseChecked(model);
+            assertTrue(invalid.getText().isEmpty());
+            assertEquals(Kind.MULTIPLICITY, invalid.getDiagnostics().get(0).getKind());
+            values.add(2.0);
+            assertCheckedText("(2.0)", model);
+        });
+        assertEquals("(2.0)", printer.unparse(model));
+    }
+
+    @Test
+    public void rejectingInvalidSpellingRollsBackTheEditAndItsOriginalLexeme() {
+        String source = "(1, 2.00)";
+        var model = parser.parse(source);
+        var values = model.getRoot().getValues();
+        var spellings = model.getRoot().getLexicalInfo().getOriginalLexemes();
+        var original = spellings.get(1);
+        var reject = new IllegalArgumentException("Invalid output");
+        try (var history = UndoHistory.open(model)) {
+            assertSame(reject, assertThrows(IllegalArgumentException.class, () ->
+                    model.vmf().atomicEdit(() -> {
+                        values.set(1, 1.0E7);
+                        var result = printer.unparseChecked(model);
+                        assertTrue(result.getText().isEmpty());
+                        var error = result.getDiagnostics().get(0);
+                        assertEquals(Kind.SYNTAX, error.getKind());
+                        assertEquals("/root/values", error.getPath());
+                        assertEquals(1, error.getIndex());
+                        assertEquals("DOUBLE", error.getExpected());
+                        throw reject;
+                    })));
+            assertFalse(history.canUndo());
+            assertSame(original, spellings.get(1));
+            assertCheckedText(source, model);
+        }
+    }
 
     @Test
     public void missingRequiredValuesAreDeferredUntilValidation() {
@@ -144,6 +223,11 @@ public class CheckedUnparseTest {
         var result = printer.unparseChecked(model);
         assertTrue(result.getText().isEmpty());
         assertEquals(Kind.SEMANTIC_MISMATCH, result.getDiagnostics().get(0).getKind());
+        model.vmf().atomicEdit(() -> {
+            var checked = printer.unparseChecked(model);
+            assertTrue(checked.getText().isEmpty());
+            assertEquals(Kind.SEMANTIC_MISMATCH, checked.getDiagnostics().get(0).getKind());
+        });
     }
 
     @Test

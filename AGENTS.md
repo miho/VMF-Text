@@ -22,19 +22,24 @@ uses `--no-daemon`. If you hit `Permission denied`, invoke it as `sh ./gradlew`.
 ### Upstream dependency: VMF
 `core` depends on the sibling VMF project (`eu.mihosoft.vmf:vmf`,
 `:vmf-runtime`, and the `eu.mihosoft.vmf` Gradle plugin =
-`:vmf-gradle-plugin`). The development build uses VMF `0.6.1-SNAPSHOT`
-for `Change.isReplay()` and the containment undo fix (miho/VMF#158).
+`:vmf-gradle-plugin`). The development build needs VMF `0.7.0-SNAPSHOT`
+with maintenance for single contained children and lists, explicit list
+minima and delegated queries (#162–165).
+Build the revision pinned in CI before building VMF-Text. The test suite also
+uses the matching `vmf-jackson` module, `UndoHistory` and `ChangeRecorder`.
 When upgrading VMF, update the pins in `core/build.gradle` and the default
 runtime in `VMFTextPlugin.groovy` together. Containment generation relies on
 the VMF fixes for identity-preserving edits and base-type opposites
 (miho/VMF#91).
-Building VMF from source is only needed for unpublished VMF work:
+The earlier published snapshot at `071cbefb` lacks the required APIs.
 
 ```
-git clone --depth 1 https://github.com/miho/VMF.git ~/deps/VMF
-cd ~/deps/VMF && sh ./gradlew clean publishToMavenLocal --no-daemon
+git clone https://github.com/miho/VMF.git ~/deps/VMF
+cd ~/deps/VMF && git checkout --detach ed221faf90e51290616d2e221ee73ea316807c30
+sh ./gradlew publishToMavenLocal --no-daemon
+sh ./gradlew -p targets/java/jackson publishToMavenLocal --no-daemon
 ```
-(VMF pins JDK 17 toolchains for that source build.)
+(That source build uses JDK 11 for VMF core and JDK 17 for its Gradle plugin.)
 
 ### JDK toolchains
 Gradle 9 itself runs on JDK 17+, but the projects pin a Java toolchain that

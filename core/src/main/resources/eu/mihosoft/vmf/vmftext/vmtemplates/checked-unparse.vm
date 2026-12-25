@@ -205,9 +205,7 @@ public final class ${model.grammarName}UnparseResult {
         }
 
         String candidate = trace.buffer.toString();
-        ${model.grammarName}ModelParser parser = new ${model.grammarName}ModelParser();
-        parser.setConsoleOutputDisabled(true);
-        parser.getErrorListeners().add(new BaseErrorListener() {
+        BaseErrorListener listener = new BaseErrorListener() {
             @Override
             public void syntaxError(Recognizer<?, ?> recognizer, Object symbol, int line,
                                     int column, String message, RecognitionException cause) {
@@ -230,9 +228,9 @@ public final class ${model.grammarName}UnparseResult {
                                     .orElse(span.info.getGrammarText()), location));
                 }
             }
-        });
+        };
         try {
-            if (!model.equals(parser.parse(candidate))) {
+            if (!${model.grammarName}ModelParser.matchesDocument(model, candidate, listener)) {
                 errors.add(new Diagnostic(Kind.SEMANTIC_MISMATCH, root, null, -1,
                         "equivalent model", "Reparsing the output changed the model"));
             }

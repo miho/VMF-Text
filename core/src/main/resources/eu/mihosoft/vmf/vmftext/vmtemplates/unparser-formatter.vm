@@ -326,16 +326,6 @@ public interface Formatter {
             }
 
             @Override
-            public void setPayload(Object payload) {
-                throw new UnsupportedOperationException("Empty Code Element does not support this operation.");
-            }
-
-            @Override
-            public Object getPayload() {
-                throw new UnsupportedOperationException("Empty Code Element does not support this operation.");
-            }
-
-            @Override
             public void setLexicalInfo(LexicalInfo lexicalInfo) {
                 throw new UnsupportedOperationException("Empty Code Element does not support this operation.");
             }

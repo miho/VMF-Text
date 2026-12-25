@@ -25,12 +25,12 @@ jobs:
       - name: Check out VMF-Text
         uses: actions/checkout@v4
 
-      # The published 0.6.1 snapshot predates UndoHistory and ChangeRecorder.
-      - name: Check out VMF with recording sessions
+      # The earlier published snapshot lacks single-child maintenance (VMF #165).
+      - name: Check out VMF with atomic maintenance
         uses: actions/checkout@v4
         with:
           repository: miho/VMF
-          ref: 4cbff235ce6f34c2458171c14e37e147d1d6a75e
+          ref: ed221faf90e51290616d2e221ee73ea316807c30
           path: .ci/VMF
           persist-credentials: false
 

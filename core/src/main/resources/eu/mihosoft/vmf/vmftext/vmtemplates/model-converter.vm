@@ -57,8 +57,28 @@ import static ${packageName}.${model.parserClassName}.*;
 
 public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
 
+    private final boolean captureLexicalInfo;
+
     public ${Util.firstToUpper($model.grammarName)}ModelParser() {
-        //
+        this(true);
+    }
+
+    private ${Util.firstToUpper($model.grammarName)}ModelParser(boolean captureLexicalInfo) {
+        this.captureLexicalInfo = captureLexicalInfo;
+    }
+
+    /**
+     * Strictly parse a complete document and compare its semantics for checked unparse.
+     * The temporary model stays private. Attaching lexical info would register edit
+     * rules, which VMF forbids during an atomic edit.
+     * @throws SyntaxErrorException if the document has syntax errors
+     */
+    public static boolean matchesDocument(${Util.firstToUpper($model.grammarName)}Model expected,
+                                          String source, ANTLRErrorListener listener) {
+        var parser = new ${Util.firstToUpper($model.grammarName)}ModelParser(false);
+        parser.setConsoleOutputDisabled(true);
+        parser.getErrorListeners().add(listener);
+        return expected.equals(parser.parse(source));
     }
 
     /**
@@ -451,7 +471,9 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         ${model.rootClass().nameWithUpper()}Context rootCtx = input.parser.${model.rootClass().name}();
         input.checkSyntax(true);
         ${Util.firstToUpper($model.grammarName)}Model result = parse(model, rootCtx);
-        addHiddenTextToModel(result.getRoot(), input, rootCtx, true);
+        if (captureLexicalInfo) {
+            addHiddenTextToModel(result.getRoot(), input, rootCtx, true);
+        }
         return result;
     }
 
@@ -582,7 +604,9 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         // Initializing Rule Context (transient, for lexical metadata capture)
         // ----------------------------------------
 
-        conversionRuleContexts.put(__vmfTarget, ctx);
+        if (captureLexicalInfo) {
+            conversionRuleContexts.put(__vmfTarget, ctx);
+        }
 
         // ----------------------------------------
         // Converting Properties
@@ -658,7 +682,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
         // assign elements to model entity
         __vmfTarget.get${p.nameWithUpper()}().addAll(convertedElements$p.nameWithUpper());
         // capture original lexer spellings for exact unparse
-        {
+        if (captureLexicalInfo) {
             LexicalInfo __lexInfo = __vmfTarget.getLexicalInfo();
             if(__lexInfo == null) {
                 __lexInfo = LexicalInfo.newInstance();
@@ -686,7 +710,7 @@ public final class ${Util.firstToUpper($model.grammarName)}ModelParser {
             // any-token stand-in injected for list-labeled '.' (issue #8). Both expose getText().
             var entry = ctx.${p.name};
             __vmfTarget.set${p.nameWithUpper()}(${model.getTypeMappings().conversionCodeOfMappingStringToType($rcls.nameWithUpper(), $p.type.getAntlrRuleName())});
-            {
+            if (captureLexicalInfo) {
                 LexicalInfo __lexInfo = __vmfTarget.getLexicalInfo();
                 if(__lexInfo == null) {
                     __lexInfo = LexicalInfo.newInstance();

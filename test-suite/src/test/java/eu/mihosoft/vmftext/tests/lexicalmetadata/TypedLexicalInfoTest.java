@@ -9,8 +9,6 @@ import eu.mihosoft.vmftext.tests.json.unparser.JSONModelUnparser;
 import org.junit.Assert;
 import org.junit.Test;
 
-import java.util.Map;
-
 public class TypedLexicalInfoTest {
 
     @Test
@@ -30,34 +28,20 @@ public class TypedLexicalInfoTest {
     }
 
     @Test
-    public void freshlyParsedModelsDoNotWriteLexicalPayloadEntries() {
+    public void codeElementsHaveNoUntypedPayloadProperty() {
         String source = "{ \"a\" : [ 1.0 , 2.0 ] }";
         JSONModel model = new JSONModelParser().parse(source);
 
-        model.getRoot().vmf().content().stream(CodeElement.class).forEach(e -> {
-            Object payload = e.getPayload();
-            if (payload instanceof Map) {
-                ((Map<?, ?>) payload).keySet().forEach(key ->
-                        Assert.assertFalse(
-                                "unexpected lexical payload entry: " + key,
-                                key instanceof String && ((String) key).startsWith("vmf-text:")));
-            }
-        });
+        model.getRoot().vmf().content().stream(CodeElement.class).forEach(e ->
+                Assert.assertFalse(e.vmf().reflect().propertyByName("payload").isPresent()));
     }
 
     @Test
-    public void unparserCanUseTypedLexicalInfoWithoutLexicalPayloadEntries() {
+    public void unparserUsesTypedLexicalInfoAfterCloning() {
         String source = "{ \"a\" : [ 1.0 , 2.0 ] }";
         JSONModel model = new JSONModelParser().parse(source);
 
-        model.getRoot().vmf().content().stream(CodeElement.class).
-                map(CodeElement::getPayload).
-                filter(payload -> payload instanceof Map).
-                map(payload -> (Map<?,?>) payload).
-                forEach(payload -> payload.keySet().removeIf(key ->
-                        key instanceof String && ((String) key).startsWith("vmf-text:")));
-
-        Assert.assertEquals(source, new JSONModelUnparser().unparse(model));
+        Assert.assertEquals(source, new JSONModelUnparser().unparse(model.clone()));
     }
 
     @Test

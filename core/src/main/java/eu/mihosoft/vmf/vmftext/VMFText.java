@@ -24,7 +24,6 @@
 package eu.mihosoft.vmf.vmftext;
 
 
-import eu.mihosoft.vmf.VMF;
 import eu.mihosoft.vmf.core.VMFEquals;
 import eu.mihosoft.vmf.core.VMFModel;
 import eu.mihosoft.vmf.core.io.*;
@@ -234,7 +233,7 @@ public class VMFText {
             MemoryResourceSet modelGenCode = new MemoryResourceSet();
             generator.generateModel(model, modelGenCode);
 
-            generateModelCode(outputDir, modelGenCode);
+            generateModelCode(outputDir, modelGenCode, model);
 
         } catch (VMFTextGenerationException e) {
             // already a clear generation failure — do not double-wrap
@@ -248,7 +247,8 @@ public class VMFText {
         }
     }
 
-    private static void generateModelCode(ResourceSet outputDir, MemoryResourceSet modelGenCode) throws Exception {
+    private static void generateModelCode(ResourceSet outputDir, MemoryResourceSet modelGenCode,
+                                          GrammarModel grammar) throws Exception {
 
         List<String> classNames = new ArrayList<>();
 
@@ -291,7 +291,7 @@ public class VMFText {
             }
         }).collect(Collectors.toList()).toArray(new Class[classNames.size()]);
 
-        VMF.generate(outputDir, classes);
+        new LexicalModelGenerator(grammar).generate(outputDir, classes);
     }
 
     private static File rewriteGrammar(File grammar) throws IOException {

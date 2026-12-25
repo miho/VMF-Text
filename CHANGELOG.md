@@ -4,16 +4,34 @@ All notable changes to VMF-Text are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Eligible generated models support `model.vmf().atomicEdit(...)`. Typed lexical
+  metadata follows edits inside the body and rolls back with the syntax tree.
+  Successful edits form one step in `UndoHistory`. Generated `root()`,
+  `pathToRoot()` and `asString()` are read-only queries.
+
 ### Changed
 
-- The VMF Gradle plugin, generator and default runtime now use `0.6.1-SNAPSHOT`
-  for native history support. Regenerate existing parsers and models and align
-  any explicit `vmfVersion` override with the generator.
+- The VMF Gradle plugin, generator and default runtime require the
+  [VMF `0.7.0-SNAPSHOT` revision used in CI](https://github.com/miho/VMF/commit/ed221faf90e51290616d2e221ee73ea316807c30),
+  which includes `UndoHistory`, `ChangeRecorder` and `Changes.maintain()` for single children.
+  Regenerate existing parsers and models and align any explicit `vmfVersion`
+  override with the generator.
+- **Breaking change** — regenerated `CodeElement` types drop the deprecated
+  `Object` payload accessors. Use `getLexicalInfo()` for lexical data and
+  typed grammar properties or external storage for application data.
 
 ### Fixed
 
+- Replacing a single contained parameter records its leading separator with
+  the assignment. Undo restores the detached parameter's original whitespace
+  in both ordinary and atomic edits.
+- `unparseChecked()` now works inside `atomicEdit()`. The comparison parser
+  skips lexical maintenance on its temporary model. Rendering a `RuleMap`
+  wrapper leaves the live child's parent and change notifications untouched.
 - Undo and redo of parsed list edits preserve spacing, comments and original
-  number spellings (#83). Generated listeners let VMF replay the recorded
+  number spellings (#83). Generated maintenance rules let VMF replay the recorded
   lexical edits once. Undoing removals also requires the containment fix in
   [VMF #158](https://github.com/miho/VMF/issues/158).
 - Optional list labels such as `typeArgs+=typeArguments?` now retain their

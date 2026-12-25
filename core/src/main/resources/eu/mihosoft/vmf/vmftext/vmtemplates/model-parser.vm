@@ -154,7 +154,6 @@ interface OriginalLexeme {
 }
 
 @eu.mihosoft.vmf.core.InterfaceOnly
-@eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate")
 interface CodeElement {
   //@eu.mihosoft.vmf.core.IgnoreToString
   @eu.mihosoft.vmf.core.IgnoreEquals
@@ -171,19 +170,11 @@ interface CodeElement {
   @eu.mihosoft.vmf.core.Container
   CodeElement getParent();
 
-  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate")
+  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate", query = true)
   CodeElement root();
 
-  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate")
+  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate", query = true)
   eu.mihosoft.vcollections.VList<CodeElement> pathToRoot();
-
-  /**
-   * @deprecated VMF-Text no longer stores lexical metadata in the payload map.
-   *             Use {@link #getLexicalInfo()} for source-preserving metadata.
-   */
-  @java.lang.Deprecated
-  @eu.mihosoft.vmf.core.IgnoreEquals
-  Object getPayload();
 
   @eu.mihosoft.vmf.core.IgnoreEquals
   @eu.mihosoft.vmf.core.Contains
@@ -199,7 +190,7 @@ interface CodeElement {
   @eu.mihosoft.vmf.core.Contains
   LexicalInfo getRuleMapShellLexicalInfo();
 
-  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate")
+  @eu.mihosoft.vmf.core.DelegateTo(className="${delegationPackageName}.CodeElementDelegate", query = true)
   String asString();
 }
 

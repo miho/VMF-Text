@@ -11,6 +11,8 @@ What it demonstrates:
   unparse byte-for-byte.
 - **In-place and structural edits (0.2.1+).** `values.set`, `add`, and
   `remove` keep sibling whitespace for the `'(' item (',' item)* ')'` shape.
+- **Atomic editing.** One `UndoHistory.undo()` reverses all three changes in
+  `model.vmf().atomicEdit(...)` and restores the original text exactly.
 
 ## Run it
 
@@ -18,9 +20,8 @@ Requires JDK 21. The example uses the VMF-Text version in
 `config/common.properties`. It checks Maven Local first, then the public
 repositories, including Central's snapshot repository.
 
-To try a published snapshot, run `./gradlew --refresh-dependencies run` from
-this directory. To try unpublished changes, build from the repository root
-first.
+For this development version, install the [VMF revision used by CI](../../README.md#building-vmf-text-core)
+first. Then build from the repository root.
 
 ```
 cd core && sh ./gradlew publishToMavenLocal --no-daemon
@@ -38,6 +39,7 @@ Expected output (abridged):
 [3] values.remove(1)    → surgical trivia splice
 [4] values.add(42)      → comma + value inserted
 [5] set/add/remove keep sibling whitespace (0.2.1+)
+[6] one undo restores the exact input
 ```
 
 ## Layout

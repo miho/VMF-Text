@@ -108,9 +108,12 @@ working tree on `main`, and CI green on the release commit.
 2. Align the quickstarts in `README.md` and `gradle-plugin/README.md`.
    Keep Central-only examples on an available release until the new artifacts
    resolve, then update their pins in [Post-publish](#6-post-publish).
-   Replace the development VMF `0.6.1-SNAPSHOT` pins with the matching release
-   containing `Change.isReplay()` and the fix for miho/VMF#158. Confirm the
-   generator, plugin and default runtime agree. ANTLR is pinned to `4.13.2`.
+   Replace the development VMF `0.7.0-SNAPSHOT` pins and the source build in CI
+   with a release containing `UndoHistory`, `ChangeRecorder`, `Change.isReplay()`,
+   `Changes.maintain()` for single children and lists, delegated queries and
+   the fixes for miho/VMF#158, #163 and #165.
+   Confirm that the generator, plugin, default runtime and Jackson module
+   agree. ANTLR is pinned to `4.13.2`.
 3. Finalize the `CHANGELOG.md` entry — date it and list Added / Changed / Fixed.
 4. Add the ROADMAP "Ship &lt;version&gt;" section and the per-release checklist at
    `docs/releases/<version>.md`.

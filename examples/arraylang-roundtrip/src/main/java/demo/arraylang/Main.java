@@ -6,6 +6,7 @@ package demo.arraylang;
 
 import demo.arraylang.parser.ArrayLangModelParser;
 import demo.arraylang.unparser.ArrayLangModelUnparser;
+import eu.mihosoft.vmf.runtime.core.UndoHistory;
 import org.antlr.v4.runtime.BaseErrorListener;
 import org.antlr.v4.runtime.RecognitionException;
 import org.antlr.v4.runtime.Recognizer;
@@ -46,6 +47,17 @@ public class Main {
                 + " chars) round-tripped byte-identically");
         System.out.println("  source: " + visible(source));
 
+        try (var history = UndoHistory.open(model)) {
+            model.vmf().atomicEdit(() -> editList(model, source));
+            require(history.undo() == UndoHistory.Result.APPLIED, "expected one undo step");
+            require(!history.canUndo(), "the three edits should share one history step");
+            require(source.equals(new ArrayLangModelUnparser().unparse(model)),
+                    "undo should restore the original text exactly");
+            System.out.println("[6] one undo restores the exact input");
+        }
+    }
+
+    private static void editList(ArrayLangModel model, String source) {
         Array array = model.getRoot();
         require(array.getValues().size() >= 2, "expected at least two values");
         require(Integer.valueOf(2).equals(array.getValues().get(1)),

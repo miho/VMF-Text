@@ -24,23 +24,10 @@
 package ${packageName}.vmfdelegation;
 
 import java.io.PrintWriter;
-import java.io.IOException;
-import java.util.Objects;
-import java.util.Optional;
-
-import eu.mihosoft.vcollections.VList;
-import eu.mihosoft.vmf.runtime.core.DelegatedBehavior;
-import eu.mihosoft.vmf.runtime.core.VObject;
-import vjavax.observer.Subscription;
-
-import java.util.List;
 import java.util.ArrayList;
-import java.util.stream.Collectors;
 
-import eu.mihosoft.vmf.runtime.core.VMF;
 import eu.mihosoft.vmf.runtime.core.DelegatedBehavior;
 
-// import ${packageName}.Payload;
 import ${packageName}.CodeElement;
 
 
@@ -51,10 +38,6 @@ public class CodeElementDelegate implements DelegatedBehavior<CodeElement> {
     @Override
     public void setCaller(CodeElement caller) {
         this.codeElement = caller;
-    }
-
-    public void onCodeElementInstantiated() {
-        ${packageName}.parser.${model.grammarName}TriviaSupport.installEditListener(codeElement);
     }
 
     public CodeElement root() {
@@ -95,9 +78,4 @@ public class CodeElementDelegate implements DelegatedBehavior<CodeElement> {
 
     }
 
-##    public Payload payload() {
-##        return pathToRoot().stream().
-##            filter(cE->cE.getPayload()!=null).
-##            map(cE->cE.getPayload()).findFirst().orElse(null);
-##    }
 }

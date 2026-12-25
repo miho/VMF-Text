@@ -176,12 +176,32 @@ For each terminal / lexer-rule step in the unparser:
 
 Root elements may emit a final trailing trivia slot after the walk.
 
+### Checking tentative output
+
+`unparseChecked()` validates the model, renders its current text and strictly
+reparses the complete document for semantic equality. Its comparison parser
+skips the original lexemes and trivia that would install edit rules during
+`atomicEdit()`. The renderer still uses the live model's lexical metadata.
+For a `RuleMap`, it attaches a detached copy of the target to a temporary
+wrapper so the check preserves the live child's parent.
+
+An invalid result carries diagnostics. Throw from the edit body to reject
+the edit, or fix the model and run the check again before returning.
+
 ---
 
-## 4. Edit invalidation (what listeners do)
+## 4. Edit invalidation
 
-Generated change listeners on each `CodeElement` react to property/list
-changes:
+When a `CodeElement` first receives its `LexicalInfo`, the generated setter
+binds VMF maintenance rules to eligible scalars, lists and single contained children. These
+rules see each write immediately, even when two list edits reuse an index
+within one `atomicEdit()`. The resulting lexical changes participate in the
+same rollback and undo history. Replay restores those changes directly.
+
+When a setter replaces a single child, its rule adjusts the new child's
+leading separator after the parent links settle. Undo restores the detached
+fragment's original whitespace as well as the old child. A local listener
+handles ordinary edits to unsupported properties. It skips maintained sources.
 
 | Edit | Trivia / lexical effect |
 |------|-------------------------|
