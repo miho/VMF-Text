@@ -515,24 +515,10 @@ across subtypes, and containment without a declared opposite.
 - Internet connection (dependencies are downloaded automatically)
 - IDE: [Gradle](http://www.gradle.org/) Plugin (not necessary for command line usage)
 
-The development build requires VMF `0.7.0-SNAPSHOT` with maintenance rules
-for single contained children and delegated queries. The earlier published snapshot at `071cbefb` lacks
-these APIs. Install the same VMF revision as CI in Maven local first, with
-JDK 11 and 17 available to Gradle for VMF and JDK 21 for VMF-Text.
-
-```bash
-(
-  set -e
-  git clone https://github.com/miho/VMF.git ../vmf-text-deps/VMF
-  cd ../vmf-text-deps/VMF
-  git checkout --detach ed221faf90e51290616d2e221ee73ea316807c30
-  sh ./gradlew publishToMavenLocal --no-daemon
-  sh ./gradlew -p targets/java/jackson publishToMavenLocal --no-daemon
-)
-```
-
-Regenerate parsers and use the matching `vmf-runtime` in consumers. The
-VMF-Text Gradle plugin defaults to the same snapshot version.
+The build resolves [VMF 0.7.0](https://github.com/miho/VMF/releases/tag/v0.7.0)
+from Maven Central. Use JDK 21 and regenerate parsers after upgrading.
+The VMF-Text Gradle plugin defaults to the matching `vmf-runtime` 0.7.0.
+Keep any explicit `vmfVersion` override aligned with the generator.
 
 ### IDE
 

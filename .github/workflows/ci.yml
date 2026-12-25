@@ -25,37 +25,14 @@ jobs:
       - name: Check out VMF-Text
         uses: actions/checkout@v4
 
-      # The earlier published snapshot lacks single-child maintenance (VMF #165).
-      - name: Check out VMF with atomic maintenance
-        uses: actions/checkout@v4
-        with:
-          repository: miho/VMF
-          ref: ed221faf90e51290616d2e221ee73ea316807c30
-          path: .ci/VMF
-          persist-credentials: false
-
-      - name: Set up JDKs for VMF and VMF-Text
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: |
-            11
-            17
-            21
-
-      - name: Make the JDKs visible to Gradle
-        run: |
-          mkdir -p ~/.gradle
-          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_11_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64" >> ~/.gradle/gradle.properties
+          java-version: '21'
 
       - name: Set up Gradle (caching + wrapper validation)
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Build the pinned VMF snapshot for this runner
-        working-directory: .ci/VMF
-        run: |
-          sh ./gradlew publishToMavenLocal --no-daemon
-          sh ./gradlew -p targets/java/jackson publishToMavenLocal --no-daemon
 
       - name: Build, test and publish vmf-text core to Maven local
         working-directory: core

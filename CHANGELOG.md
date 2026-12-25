@@ -14,7 +14,7 @@ All notable changes to VMF-Text are documented here.
 ### Changed
 
 - The VMF Gradle plugin, generator and default runtime require the
-  [VMF `0.7.0-SNAPSHOT` revision used in CI](https://github.com/miho/VMF/commit/ed221faf90e51290616d2e221ee73ea316807c30),
+  [VMF 0.7.0 release](https://github.com/miho/VMF/releases/tag/v0.7.0),
   which includes `UndoHistory`, `ChangeRecorder` and `Changes.maintain()` for single children.
   Regenerate existing parsers and models and align any explicit `vmfVersion`
   override with the generator.
